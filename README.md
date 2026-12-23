@@ -202,3 +202,14 @@ Protocol and codec reconstructed from the public
 [Tuya IoTOS Beacon SDK AK80x](https://github.com/tuya/tuya-iotos-beacon-sdk-ak80x).
 Its MIT copyright and license notice are preserved in `gateway/LICENSE-Tuya`.
 This project is independent and is not endorsed by Tuya, Home Assistant or HACS.
+
+## License
+
+[GNU AGPL v3.0 only](LICENSE) (`AGPL-3.0-only`). The parts derived from the Tuya SDK keep their MIT notice.
+
+Copyright (c) 2026 MadeinTaly.
+
+Additional term under section 7(b) of the AGPL: copies and modified versions must keep the author attribution to MadeinTaly
+and the link to https://github.com/MadeinTaly/beacon-cooked, in the source and in the legal or about notices shown to users, where present.
+
+Versions published before this change stay under the license they were released with.
