@@ -1,0 +1,2 @@
+# Upgrade together with the Home Assistant release under test.
+pytest-homeassistant[bluetooth]==2026.12.3

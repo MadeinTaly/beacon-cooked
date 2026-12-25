@@ -2,17 +2,22 @@
   "domain": "tuya_beacon",
   "name": "Beacon Cooked \u2014 Tuya Beacon",
   "after_dependencies": [
-    "bluetooth",
-    "mqtt"
+    "bluetooth"
+  ],
+  "categories": [
+    "lighting.bulbs_lamps"
   ],
   "codeowners": [
     "@MadeinTaly"
   ],
   "config_flow": true,
+  "connectivity": [
+    "bluetooth"
+  ],
   "documentation": "https://github.com/MadeinTaly/beacon-cooked",
   "integration_type": "hub",
-  "iot_class": "local_polling",
+  "iot_class": "assumed_state",
   "issue_tracker": "https://github.com/MadeinTaly/beacon-cooked/issues",
   "requirements": [],
-  "version": "0.3.1"
+  "version": "0.4.0"
 }

@@ -8,6 +8,8 @@ ExecStart=/usr/bin/python3 /opt/tuya-beacon/server.py
 ExecStopPost=-/usr/bin/python3 /opt/tuya-beacon/server.py --stop-radio
 Restart=on-failure
 RestartSec=3
+# 78: invalid configuration, restarting cannot help.
+RestartPreventExitStatus=78
 StateDirectory=tuya-beacon
 UMask=0077
 NoNewPrivileges=true

@@ -19,6 +19,16 @@ def request(base, token, path, body=None):
         return json.load(response)
 
 
+def restore_command(state):
+    """The saved state also holds mode and hs: send only what one command accepts."""
+    if state.get('on') is False:
+        return {'on': False}
+    if state.get('mode') == 'white' and 'brightness' in state:
+        return {'on': True, 'white': state['brightness']}
+    colour = 'color_temp' if state.get('mode') == 'color_temp' else 'effect' if state.get('effect') else 'hs'
+    return {'on': True, **{key: state[key] for key in (colour, 'brightness') if key in state}}
+
+
 def main():
     ha_url, ha_token = os.environ['HA_URL'], os.environ['HA_TOKEN']
     beacon_url, beacon_token = os.environ['BEACON_URL'], os.environ['BEACON_TOKEN']
@@ -69,7 +79,7 @@ def main():
         path = '/api/config/config_entries/options/flow/' + flow['flow_id']
         for body, step in [({'next_step_id': 'known_devices'}, 'known_devices'),
                            ({'device': light_id, 'action': 'test'}, 'test'),
-                           ({'effect': 'Blue'}, 'verify'),
+                           ({'effect': 'blue'}, 'verify'),
                            ({'result': 'cancel'}, 'menu')]:
             result = ha(path, body)
             assert result['step_id'] == step and not result.get('errors')
@@ -80,8 +90,7 @@ def main():
         path = '/api/config/config_entries/options/flow/' + flow['flow_id']
         ha(path, {'next_step_id': 'scan'})
         result = ha(path, {})
-        assert result['step_id'] in ('scan', 'select_device')
-        assert not result.get('errors') or result['errors'] == {'base': 'no_devices'}
+        assert result['step_id'] in ('scan_empty', 'select_device')
         # Abort the scan flow without creating, binding or confirming a light.
         req = urllib.request.Request(ha_url.rstrip('/') + path, method='DELETE',
             headers={'Authorization': 'Bearer ' + ha_token})
@@ -104,7 +113,7 @@ def main():
             print('PASS: MQTT broker -> shared real Bluetooth command path')
     finally:
         if original:
-            beacon(f'/v1/lights/{light_id}/command', original)
+            beacon(f'/v1/lights/{light_id}/command', restore_command(original))
     print('Original commanded state restored. Physical output is not measured by this test.')
 
 

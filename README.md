@@ -4,142 +4,135 @@
 
 ![Beacon Cooked](docs/beacon-cooked-banner.png)
 
-**Your Bluetooth lights, cooked locally.** An unofficial open-source gateway and
-HACS integration for Tuya Beacon lights. Control lights using a local USB Bluetooth
-adapter or Bluetooth on another Linux machine.
+Unofficial local control of Tuya Beacon Bluetooth lights from Home Assistant. Commands
+are sent as Bluetooth advertisements by a Linux adapter. No Tuya cloud is used for commands.
 
 [Install through HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=MadeinTaly&repository=beacon-cooked&category=integration)
 · [First verified WRGB spotlight](docs/devices/wrgb-spotlight.md)
 · [Report another device](https://github.com/MadeinTaly/beacon-cooked/issues/new)
 
-Unofficial local control of Tuya Beacon lights through local USB or a network Bluetooth gateway.
-Home Assistant and the Bluetooth USB adapter can run on different machines. No Tuya
-cloud account or cloud API is used for commands.
+## What is verified
 
-## Status and supported hardware
+**Seen on a real lamp:** red, blue and purple, through the P1 virtual remote, on one
+AliExpress WRGB spotlight. The off command is sent but was never formally checked there.
 
-Stable release 0.3.1 for local control of the verified, already associated WRGB
-spotlight. New-device onboarding and additional hardware remain experimental.
-Red and blue were physically confirmed on one AliExpress
-WRGB spotlight using a virtual remote reconstructed from Tuya's public AK80x SDK.
-The actual spotlight chipset and commercial model are not identified. This is **not**
-support for every product advertised as Tuya Bluetooth or Tuya BLE Mesh.
+**Not yet tried on a physical lamp:** everything new in 0.4.0. That is brightness, white,
+colour temperature, P1 with a key, P2, and repeated commands. These are checked only by
+automated tests and published test vectors. See [validation](docs/validation.md).
 
-Purple was physically confirmed using a CSR Bluetooth 4.0 USB adapter on
-Proxmox, with commands originating inside the Home Assistant container in an LXC.
-The original experiment used an Intel AX211 Bluetooth adapter.
+## Which connection type do I need?
 
-Supported UI controls: on/off and eight named color effects. Saturation, RGB
-brightness and white controls are not advertised: the examined SDK ignores HSV
-saturation/value on the virtual remote path. Additional hues remain experimental.
+Not sure? Start with **Find and add a light**. It needs no keys. The table is for lamps that
+do not react to it.
 
-The light state is **optimistic**: it is the last command sent, not device feedback.
-Gateway reachability does not prove the lamp is powered or within radio range.
+Use a BLE scanner app that shows raw advertisement data.
 
-## Architecture
+| | P1 virtual remote | P1 with beacon key | P2 "Beacon Mesh" |
+|---|---|---|---|
+| How to recognise it | Lamp advertises manufacturer id `0xD007` with its own MAC inside | Same as P1 virtual remote | App commands are a 26-byte frame in the 16-bit UUID list (AD type `0x03`). A scanner may show 13 odd UUIDs |
+| Typical device | WRGB spotlight | P1 bulbs | Common RGBCCT AliExpress bulbs |
+| Data you need | None | Lamp MAC, beacon key | Local key, beacon key, node id |
+| Colour | Hue only | Hue and saturation | Hue and saturation |
+| Brightness | Yes | Yes | Yes |
+| White, 2700-6500 K | Optional, depends on the lamp | Yes | Yes |
+| Physical status | Red, blue, purple seen. Rest not tested | Not tested | Not tested |
 
-Home Assistant custom integration → authenticated HTTP API → Linux gateway → BLE advertisements.
+On the virtual remote path the lamp firmware ignores saturation. Pale
+colours (saturation below 50%) are therefore sent as white light, which works only if the lamp
+has a white channel.
 
-Use **Local USB Bluetooth** to control an adapter directly from Home Assistant on
-Linux: no separate gateway service is needed. Use **Bluetooth on another machine**
-for Proxmox, a Raspberry Pi or another Linux host. HACS installs the integration;
-the optional remote service is installed on the machine with the adapter.
-A standard ESPHome Bluetooth proxy is not an implemented transport in this version.
-The adapter must support legacy BLE advertising and setting a static random address.
+Earlier versions of this page said brightness could not be controlled there. That was wrong:
+the lamp demo in Tuya's public SDK accepts separate data points for colour brightness (19),
+white brightness (3) and colour temperature (4). Your lamp's firmware may differ.
 
-## Gateway installation
+Tuya sockets, and Tuya Bluetooth devices that need a connection, are not supported.
 
-For local USB, skip this section. For a remote Debian-based Bluetooth host, clone
-this repository and run `sudo sh gateway/install.sh`. The installer generates a
-private token and an empty device list; add lights from the Home Assistant wizard.
-Read the token locally from `/etc/tuya-beacon/config.json`.
+## Install in Home Assistant
 
-For manual installation, install `bluez` and enable Bluetooth. Copy
-`gateway/server.py` and `gateway/mqtt_bridge.py` to `/opt/tuya-beacon/`, copy the
-whole `custom_components/tuya_beacon/beacon` directory to `/opt/tuya-beacon/beacon/`,
-and copy the unit
-`gateway/tuya-beacon.service` to `/etc/systemd/system/`.
+You need Home Assistant 2026.9 or newer.
 
-Create `/etc/tuya-beacon/config.json`, readable only by root:
+1. Open the HACS link above and download the integration. Or copy
+   `custom_components/tuya_beacon` into the `custom_components` folder of your HA configuration.
+2. Restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration** and search for **Beacon Cooked**.
+4. Choose where the Bluetooth adapter is:
+   - **USB Bluetooth on this machine:** Home Assistant sends the commands itself.
+   - **Bluetooth on another machine:** install the [gateway](#gateway-on-another-machine) first,
+     then enter its URL and token.
+5. Add a light, test a colour, and confirm only if the real lamp changed.
 
-```json
-{
-  "gateway_id": "my-beacon-gateway",
-  "adapter": "hci0",
-  "bind": "192.168.1.10",
-  "port": 8787,
-  "token": "GENERATE_A_LONG_RANDOM_TOKEN",
-  "lights": [
-    {
-      "id": "spotlight",
-      "name": "Spotlight",
-      "sender": "c2:00:00:00:00:01",
-      "salt": "6172"
-    }
-  ]
-}
+**Adapter.** Local mode needs Linux and raw Bluetooth (HCI) access. In Docker or LXC, the
+host must expose the adapter. A dedicated adapter is recommended. Sharing one with Home
+Assistant's own scanner is handled. ESPHome Bluetooth proxies cannot transmit these commands.
+
+### Add a P1 lamp without a key
+
+Put the lamp in pairing mode and choose **Find and add a light**. When asked, switch the lamp
+off, submit, and switch it on at once. The remote is bound during a 15-second window. Keep
+other lamps off, or they may bind too. This is a normal power cycle: do not factory-reset a
+working lamp for it. Some lamps must first be activated in the Tuya app.
+
+Lamps bound to the same virtual remote act as one group. Separate control of several lamps
+has not been tested physically.
+
+### Add a lamp with keys
+
+Each key is 16 characters or 32 hexadecimal digits. No scan is needed. These MIT-licensed
+projects explain the keys and published the protocol notes and test vectors used here.
+Thanks to their authors.
+
+| Project | Useful for |
+|---|---|
+| [AzaOne/tuya-beacon-mesh-p2-controller](https://github.com/AzaOne/tuya-beacon-mesh-p2-controller) | P2 lamps: getting the local key, beacon key and mesh addresses |
+| [jkoop/ha-tuya-beacon-plug](https://github.com/jkoop/ha-tuya-beacon-plug) | P2 plugs: how the beacon key and node id are learned from app commands |
+| [M4th12/ha-tuya-beacon-p1](https://github.com/M4th12/ha-tuya-beacon-p1) | P1 bulbs: beacon key use and packet format. It does not say how to get the key |
+
+Pairing a lamp again in the app changes its local key. Never post keys in issues or logs.
+
+## How it behaves
+
+- **State is the last command, never lamp feedback.** The lamp does not report changes made
+  in the app, power cuts, or missed commands.
+- The newest command wins. Older commands still waiting for the radio are dropped or merged.
+- Each command is repeated once in the background, because advertisements can be missed.
+- From the integration page you can add, test, rebind or remove lights, choose the features of
+  each light, change the connection, renew the token and download diagnostics.
+
+## Gateway on another machine
+
+On a Debian-based host with a Bluetooth adapter:
+
+```sh
+git clone https://github.com/MadeinTaly/beacon-cooked
+cd beacon-cooked
+sudo sh gateway/install.sh
 ```
 
-Run `systemctl daemon-reload` and `systemctl enable --now tuya-beacon`.
-The service selects legacy or extended HCI advertising commands for the adapter
-and briefly enables advertising for each frame.
-Its unit restricts filesystem writes and capabilities, but runs as root for HCI access.
-Use a trusted LAN; HTTP tokens are not encrypted on the wire. HTTPS through a local
-reverse proxy is supported by the integration's URL field. Do not expose the API publicly.
+The installer creates `/etc/tuya-beacon/config.json` with a random token and the
+`tuya-beacon` service. Enter `http://HOST:8787` and the token in Home Assistant. On other
+distributions, follow the steps in `gateway/install.sh` by hand.
 
-`gateway_id` and light IDs must stay stable. Sender addresses must be static random
-MACs (first byte's two high bits set), unique for each virtual remote, with 2-byte salts.
-Keep `/var/lib/tuya-beacon/state.json`: it reserves sequence counters before sending,
-preventing counter reuse after crashes. Back it up together with the gateway configuration.
+**Security.** Use a trusted LAN. The token is not encrypted over HTTP. For HTTPS, put a local
+reverse proxy in front and use its URL. Do not expose the API publicly. The service runs as
+root for Bluetooth access, with restricted capabilities and filesystem writes. The
+configuration holds the token and lamp keys: keep it readable only by root.
 
-## Home Assistant installation
+**Back up the sequence counters.** Keep `/var/lib/tuya-beacon/state.json` together with
+`/etc/tuya-beacon/config.json`. Lamps ignore commands with an old counter. In local mode both
+files are in `/config/.storage/beacon_cooked/`. Keep `gateway_id` and light ids unchanged.
 
-This repository follows the HACS custom integration layout. Once the repository is
-available to HACS, add its URL under **HACS → Custom repositories → Integration**.
-Alternatively copy `custom_components/tuya_beacon` into your HA configuration directory.
+## Upgrade from 0.3.1
 
-Restart Home Assistant, then add **Beacon Cooked — Tuya Beacon** under
-**Settings → Devices & services**. Choose local USB or remote Bluetooth. Only remote
-mode asks for the Bluetooth host URL and token. Then use **Find and add a light**:
-scan → select → name → associate → test color → physically confirm → finish.
-For an already configured installation, open its **Configure** / options button to
-add more lights or test/rebind existing ones. One light and one configuration button
-are created per confirmed remote. Drafts that were not confirmed are not exposed as
-working lights.
+Entities, unique ids, effects and MQTT topics do not change. Update in HACS and restart Home
+Assistant. If you use a gateway, run `git pull` and the installer again to get the new
+features. It keeps your configuration. An old gateway still works, with on/off and effects only.
 
-To bind a new remote, press **Bind virtual remote** and power-cycle the intended lamp
-during the 15-second transmission window. Do not factory-reset a working lamp solely
-to bind the remote. Binding is not acknowledged: test a color afterward. The SDK's
-binding window and acceptance conditions vary by firmware.
-
-### Multiple lamps
-
-One remote can control multiple lamps that have been bound to it, as a group. Each
-`lights` entry represents a **virtual remote group**, not an individually addressed
-physical MAC. Independent control requires separate sender identities and selective
-binding with only the intended lamp in its binding window. This arrangement has not
-yet been physically tested with multiple lamps; a 20-lamp setup is not validated.
-
-## API
-
-All routes require `Authorization: Bearer TOKEN`.
-
-- `GET /v1/info`: gateway identity, configured groups, colors, last command states.
-- `POST /v1/lights/ID/command`: `{"on": true, "effect": "Purple"}` or `{"on": false}`.
-- `POST /v1/lights/ID/pair`: `{"seconds": 15}`; sends only binding packets.
-- `POST /v1/discover`: `{"seconds": 8}`; detects the observed Beacon advertisement
-  format and returns MAC, RSSI and pairing indication. Generic Tuya BLE is not matched.
-- `POST /v1/enroll`: `{"mac": "MAC_FROM_SCAN", "name": "My light"}`; creates a new
-  virtual remote identity for a recently discovered device. This does **not** prove binding.
-- `POST /v1/lights/ID/confirm`: `{"confirmed": true}`; records the user's physical
-  confirmation. It is not a device acknowledgement.
-
-Replies explicitly distinguish `transmitted` from `device_acknowledged` (always false).
-Radio commands are serialized across groups and request bodies are bounded.
+Lights now also show a colour wheel and a brightness slider. Both are new and not yet tested
+on a real lamp.
 
 ## MQTT (optional)
 
-Install `python3-paho-mqtt` on the gateway and add this section to its configuration:
+The installer adds the MQTT library. Add this to the gateway configuration and restart the service:
 
 ```json
 "mqtt": {
@@ -151,50 +144,20 @@ Install `python3-paho-mqtt` on the gateway and add this section to its configura
 }
 ```
 
-Optional keys: `username`, `password`, `tls`. Restart the gateway after changing it.
-Publish `{"state":"ON","effect":"Purple"}` to `beacon_cooked/spotlight/set`.
-Last commanded state is retained at `beacon_cooked/spotlight/state`; gateway connection
-status is retained at `beacon_cooked/availability` with a last will of `offline`.
-
-Set `discovery: true` to use MQTT auto-discovery **instead of** the native HACS light.
-Using both creates two entities controlling the same remote group. MQTT commands and
-native HA commands share the radio lock and sequence counters.
-
-## Discovery and onboarding
-
-The Home Assistant wizard scans, selects, names, binds and tests a light, and asks
-for physical confirmation before exposing it as configured. It can also test or
-rebind existing lights. It supports local USB and remote Bluetooth through the same
-protocol library. All association identities and sequence counters are persisted.
-
-In local mode, configuration and counters are stored under
-`/config/.storage/beacon_cooked/`. Home Assistant must have Linux Bluetooth HCI
-access; an adapter physically attached to a host is not automatically accessible
-inside an LXC. Shared HA Bluetooth discoveries are used when available; otherwise
-local mode scans through its HCI adapter. A raw local USB probe was exercised on an
-Intel AX211; the remote service was exercised with a CSR Bluetooth 4.0 dongle.
-
-Initial factory provisioning without the Tuya app has not been demonstrated. The
-wizard can bind a virtual remote, but cannot promise to replace a manufacturer's
-initial activation procedure on every firmware. A negative color test remains a
-failed/unverified association, with a retry path.
-
-## Roadmap
-
-- Validate initial factory provisioning without the Tuya app on more firmware.
-- Identify and document more spotlight models; verify independent multi-lamp control.
-- Verify brightness and white controls before exposing them in HA.
-- Additional gateway platforms, including an ESP32 transmitter.
+Optional keys: `username`, `password`, `tls`. Publish `{"state":"ON","effect":"Purple"}` to
+`beacon_cooked/LIGHT_ID/set`. The last command is retained on `beacon_cooked/LIGHT_ID/state`,
+the gateway status on `beacon_cooked/availability`. MQTT covers on/off and effects only.
+Set `discovery` to `true` only if you do not use the HACS integration, or you get two entities.
 
 ## Development
 
-`python3 -m unittest discover -s tests -v` checks packet encoding, persisted counters,
-invalid requests and radio failure behavior. `python3 -m compileall -q custom_components gateway`
-checks Python syntax. Six wizard tests run in a Home Assistant Python environment.
-`scripts/e2e.py` exercises an installed HA integration, the remote Bluetooth service
-and optionally MQTT; it changes colors and restores the original commanded state.
-See [validation results and remaining limits](docs/validation.md). Physical compatibility
-requires a real lamp test.
+```sh
+python3 -m unittest discover -s tests
+pip install -r requirements_test.txt && pytest
+```
+
+The first command needs only the standard library. The second runs the Home Assistant tests.
+Physical compatibility always needs a [real lamp test](docs/validation.md).
 
 ## Attribution
 

@@ -20,7 +20,7 @@
         "title": "Bluetooth su un altro computer",
         "description": "Collega il servizio Beacon Cooked sul computer con la chiavetta Bluetooth. Poi aggiungi qui i faretti.",
         "data": {
-          "gateway_url": "Indirizzo dell’host Bluetooth",
+          "gateway_url": "Indirizzo del computer con il Bluetooth",
           "token": "Token di accesso"
         }
       },
@@ -28,17 +28,18 @@
         "title": "I tuoi faretti Beacon",
         "menu_options": {
           "scan": "Cerca e aggiungi un faretto",
-          "known_devices": "Prova o riassocia un faretto esistente",
-          "finish": "Completa"
+          "add_key": "Aggiungi un faretto con la sua chiave",
+          "known_devices": "Gestisci i faretti esistenti",
+          "finish": "Fine"
         }
       },
       "scan": {
         "title": "Trova il faretto",
-        "description": "Metti il faretto desiderato in pairing, poi premi Invia. La scansione dura otto secondi. Se è già configurato, torna al menu e scegli i faretti esistenti."
+        "description": "Metti il faretto in pairing seguendo le sue istruzioni, tienilo vicino all’adattatore e premi Invia. La ricerca dura 8 secondi."
       },
       "select_device": {
         "title": "Scegli il faretto rilevato",
-        "description": "Sono elencati solo i dispositivi con il formato Tuya Beacon osservato. La compatibilità verrà verificata con una prova colore.",
+        "description": "Sono elencati solo i dispositivi con il formato Tuya Beacon osservato. Quelli contrassegnati con «pairing» sono in pairing adesso. La compatibilità verrà verificata con una prova colore.",
         "data": {
           "device": "Faretto rilevato (MAC e segnale)",
           "name": "Nome del faretto"
@@ -53,89 +54,189 @@
       },
       "bind": {
         "title": "Associa {name}",
-        "description": "Lascia gli altri faretti fuori dalla loro finestra di associazione. Spegni questo faretto. Premi Invia, poi accendilo subito: il comando di associazione viene trasmesso per 15 secondi. Basta un normale spegnimento e riaccensione, senza reset di fabbrica. Poi proverai un colore.",
+        "description": "Spegni questo faretto. Premi Invia e riaccendilo subito: hai 15 secondi. Nel frattempo non riaccendere altri faretti Beacon. Non serve il reset.",
         "data": {
-          "only_target": "Durante l’associazione riaccenderò soltanto il faretto desiderato"
+          "only_target": "Riaccenderò solo questo faretto"
         }
       },
       "test": {
         "title": "Prova {name}",
-        "description": "Scegli un colore e premi Invia. Controlla il faretto reale, non soltanto lo stato mostrato da HA.",
+        "description": "Scegli che cosa inviare e premi Invia. Controlla il faretto reale, non soltanto lo stato mostrato da HA.",
         "data": {
-          "effect": "Colore di prova"
+          "effect": "Colore di prova",
+          "on": "Accendi il faretto (lascia disattivato per spegnerlo)"
         }
       },
       "verify": {
-        "title": "{name} ha cambiato colore?",
-        "description": "Il colore inviato era {color}. Conferma solo se il faretto reale è cambiato. Altrimenti riprova l’associazione. Alcuni firmware richiedono l’attivazione iniziale nell’app Tuya prima di associare un telecomando virtuale.",
+        "title": "{name} ha obbedito?",
+        "description": "Conferma solo se il faretto vero è cambiato come richiesto.",
         "data": {
           "result": "Cosa è successo?"
         }
       },
       "added": {
         "title": "{name} è pronto",
-        "description": "Hai confermato il controllo del faretto. Completa per creare o aggiornare la luce in Home Assistant, oppure aggiungi un altro faretto.",
+        "description": "Hai confermato il controllo del faretto. Scegli Fine per creare o aggiornare la luce in Home Assistant, oppure aggiungi un altro faretto.",
         "data": {
           "next": "Prossimo passo"
+        }
+      },
+      "failed": {
+        "title": "Operazione non riuscita",
+        "description": "Non ha funzionato. Riprova o torna al menu. Dettaglio tecnico: {error}",
+        "menu_options": {
+          "scan": "Ripeti la scansione",
+          "known_devices": "Riprova",
+          "bind": "Riprova l’associazione",
+          "test": "Ripeti la prova",
+          "verify": "Riprova a confermare",
+          "check": "Contatta di nuovo il faretto",
+          "add_p1": "Reinserisci i dati",
+          "add_p2": "Reinserisci i dati",
+          "features": "Riprova",
+          "rename": "Riprova",
+          "remove": "Riprova",
+          "menu": "Torna al menu"
+        }
+      },
+      "scan_empty": {
+        "title": "Nessun faretto trovato",
+        "description": "Non è arrivato nessun annuncio compatibile. Verifica che il faretto sia in pairing e vicino all’adattatore Bluetooth.",
+        "menu_options": {
+          "scan": "Ripeti la scansione",
+          "add_key": "Aggiungi un faretto con la sua chiave",
+          "menu": "Torna al menu"
+        }
+      },
+      "add_key": {
+        "title": "Aggiungi un faretto con la sua chiave",
+        "description": "Scegli il tipo di faretto. Se non lo conosci, torna al menu e prova prima la ricerca: non servono chiavi. Le chiavi salvate non verranno più mostrate.",
+        "menu_options": {
+          "add_p1": "Beacon P1: indirizzo MAC e chiave beacon",
+          "add_p2": "Beacon P2: chiave locale, chiave beacon e ID nodo",
+          "menu": "Torna al menu"
+        }
+      },
+      "add_p1": {
+        "title": "Aggiungi un faretto Beacon P1",
+        "description": "Servono indirizzo MAC e chiave beacon. Se non hai già la chiave, torna al menu e usa la ricerca.",
+        "data": {
+          "name": "Nome del faretto",
+          "mac": "Indirizzo MAC",
+          "key": "Chiave beacon",
+          "features": "Che cosa sa fare il faretto"
+        },
+        "data_description": {
+          "key": "16 caratteri o 32 cifre esadecimali"
+        }
+      },
+      "add_p2": {
+        "title": "Aggiungi un faretto Beacon P2",
+        "description": "La chiave locale si ricava dalla piattaforma Tuya IoT. Chiave beacon e ID nodo si leggono dai comandi dell’app: i progetti da seguire sono nel README.",
+        "data": {
+          "name": "Nome del faretto",
+          "local_key": "Chiave locale",
+          "beacon_key": "Chiave beacon",
+          "node": "ID nodo",
+          "source": "ID sorgente",
+          "features": "Che cosa sa fare il faretto"
+        },
+        "data_description": {
+          "local_key": "16 caratteri o 32 cifre esadecimali",
+          "beacon_key": "16 caratteri o 32 cifre esadecimali",
+          "node": "Decimale, oppure esadecimale con 0x",
+          "source": "Decimale, oppure esadecimale con 0x. Se non lo conosci, lascia 0x8001."
+        }
+      },
+      "answered": {
+        "title": "{name} ha risposto",
+        "description": "La chiave è giusta e il faretto è raggiungibile. Ora provalo.",
+        "menu_options": {
+          "test": "Prova il faretto",
+          "menu": "Torna al menu"
+        }
+      },
+      "no_answer": {
+        "title": "{name} non ha risposto",
+        "description": "Questo non dimostra che la chiave sia sbagliata: alcuni faretti obbediscono senza mai rispondere. Verifica che il faretto sia acceso e a portata, poi provalo. Se anche la prova non riesce, controlla indirizzo MAC e chiave.",
+        "menu_options": {
+          "check": "Contatta di nuovo il faretto",
+          "test": "Provalo comunque",
+          "add_p1": "Reinserisci i dati",
+          "menu": "Torna al menu"
+        }
+      },
+      "features": {
+        "title": "Funzioni di {name}",
+        "description": "Seleziona solo ciò che il faretto sa fare davvero.",
+        "data": {
+          "features": "Che cosa sa fare il faretto"
+        }
+      },
+      "rename": {
+        "title": "Rinomina {name}",
+        "data": {
+          "name": "Nome del faretto"
+        }
+      },
+      "remove": {
+        "title": "Rimuovere {name}?",
+        "description": "Il faretto viene eliminato dal computer con il Bluetooth e da Home Assistant, insieme alle sue chiavi.",
+        "data": {
+          "confirm": "Sì, rimuovi questo faretto"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Token di accesso rifiutato",
+        "description": "Il computer con il Bluetooth non accetta più il token salvato. Inserisci quello attuale.",
+        "data": {
+          "token": "Token di accesso"
         }
       }
     },
     "error": {
       "cannot_connect": "Impossibile raggiungere il Bluetooth",
       "invalid_auth": "Token di accesso non valido",
-      "invalid_gateway": "Indirizzo o risposta dell’host Bluetooth non validi",
-      "no_devices": "Nessun annuncio compatibile ricevuto. Verifica che il faretto sia in pairing, poi riprova.",
-      "cannot_scan": "Scansione Bluetooth non riuscita",
-      "cannot_enroll": "Impossibile salvare il faretto selezionato. Ripeti la scansione.",
-      "cannot_bind": "Trasmissione dell’associazione non riuscita",
-      "isolate_target": "Conferma che soltanto il faretto desiderato entrerà nella finestra di associazione",
+      "invalid_gateway": "Indirizzo o risposta del computer con il Bluetooth non validi",
+      "isolate_target": "Spunta la casella: in quei 15 secondi va riacceso solo questo faretto",
       "local_unavailable": "Home Assistant non può accedere a questo adattatore USB Bluetooth",
-      "no_local_adapter": "Nessun adattatore Bluetooth locale è esposto a Home Assistant"
+      "no_local_adapter": "Nessun adattatore Bluetooth locale è esposto a Home Assistant",
+      "adapter_unavailable": "Il computer con il Bluetooth risponde, ma il suo adattatore Bluetooth no",
+      "corrupt_storage": "I file salvati di Beacon Cooked per questo adattatore sono danneggiati. Ripristina .storage/beacon_cooked da un backup.",
+      "invalid_name": "Inserisci un nome da 1 a 80 caratteri",
+      "invalid_mac": "Inserisci un indirizzo MAC, ad esempio DC:23:50:00:00:01",
+      "invalid_key": "Inserisci 16 caratteri o 32 cifre esadecimali",
+      "invalid_number": "Inserisci un numero da 1 a 65535, ad esempio 32769 o 0x8001",
+      "unknown_light": "Questo faretto non esiste più",
+      "bind_not_supported": "Questo faretto si comanda con la sua chiave e non va associato"
     },
     "abort": {
       "already_configured": "Già configurato. Apri le opzioni dell’integrazione per aggiungere faretti.",
-      "cannot_connect": "Impossibile raggiungere il Bluetooth"
+      "already_in_progress": "La configurazione è già in corso",
+      "cannot_connect": "Impossibile raggiungere il Bluetooth",
+      "reauth_successful": "Token di accesso aggiornato",
+      "reconfigure_successful": "Collegamento aggiornato",
+      "wrong_gateway": "Questo è un altro computer con il Bluetooth. Aggiungilo come nuova integrazione."
     }
   },
   "options": {
     "step": {
-      "user": {
-        "title": "Aggiungi i tuoi faretti Beacon",
-        "description": "Scegli dove è collegato l’adattatore Bluetooth.",
-        "data": {
-          "connection_type": "Collegamento Bluetooth"
-        }
-      },
-      "local": {
-        "title": "Bluetooth USB locale",
-        "description": "Scegli un adattatore accessibile a Home Assistant. Con Docker o LXC, il sistema host deve esporre l’adattatore e consentire l’accesso Bluetooth HCI.",
-        "data": {
-          "adapter": "Adattatore Bluetooth"
-        }
-      },
-      "remote": {
-        "title": "Bluetooth su un altro computer",
-        "description": "Collega il servizio Beacon Cooked sul computer con la chiavetta Bluetooth. Poi aggiungi qui i faretti.",
-        "data": {
-          "gateway_url": "Indirizzo dell’host Bluetooth",
-          "token": "Token di accesso"
-        }
-      },
       "menu": {
         "title": "I tuoi faretti Beacon",
         "menu_options": {
           "scan": "Cerca e aggiungi un faretto",
-          "known_devices": "Prova o riassocia un faretto esistente",
-          "finish": "Completa"
+          "add_key": "Aggiungi un faretto con la sua chiave",
+          "known_devices": "Gestisci i faretti esistenti",
+          "finish": "Fine"
         }
       },
       "scan": {
         "title": "Trova il faretto",
-        "description": "Metti il faretto desiderato in pairing, poi premi Invia. La scansione dura otto secondi. Se è già configurato, torna al menu e scegli i faretti esistenti."
+        "description": "Metti il faretto in pairing seguendo le sue istruzioni, tienilo vicino all’adattatore e premi Invia. La ricerca dura 8 secondi."
       },
       "select_device": {
         "title": "Scegli il faretto rilevato",
-        "description": "Sono elencati solo i dispositivi con il formato Tuya Beacon osservato. La compatibilità verrà verificata con una prova colore.",
+        "description": "Sono elencati solo i dispositivi con il formato Tuya Beacon osservato. Quelli contrassegnati con «pairing» sono in pairing adesso. La compatibilità verrà verificata con una prova colore.",
         "data": {
           "device": "Faretto rilevato (MAC e segnale)",
           "name": "Nome del faretto"
@@ -150,47 +251,149 @@
       },
       "bind": {
         "title": "Associa {name}",
-        "description": "Lascia gli altri faretti fuori dalla loro finestra di associazione. Spegni questo faretto. Premi Invia, poi accendilo subito: il comando di associazione viene trasmesso per 15 secondi. Basta un normale spegnimento e riaccensione, senza reset di fabbrica. Poi proverai un colore.",
+        "description": "Spegni questo faretto. Premi Invia e riaccendilo subito: hai 15 secondi. Nel frattempo non riaccendere altri faretti Beacon. Non serve il reset.",
         "data": {
-          "only_target": "Durante l’associazione riaccenderò soltanto il faretto desiderato"
+          "only_target": "Riaccenderò solo questo faretto"
         }
       },
       "test": {
         "title": "Prova {name}",
-        "description": "Scegli un colore e premi Invia. Controlla il faretto reale, non soltanto lo stato mostrato da HA.",
+        "description": "Scegli che cosa inviare e premi Invia. Controlla il faretto reale, non soltanto lo stato mostrato da HA.",
         "data": {
-          "effect": "Colore di prova"
+          "effect": "Colore di prova",
+          "on": "Accendi il faretto (lascia disattivato per spegnerlo)"
         }
       },
       "verify": {
-        "title": "{name} ha cambiato colore?",
-        "description": "Il colore inviato era {color}. Conferma solo se il faretto reale è cambiato. Altrimenti riprova l’associazione. Alcuni firmware richiedono l’attivazione iniziale nell’app Tuya prima di associare un telecomando virtuale.",
+        "title": "{name} ha obbedito?",
+        "description": "Conferma solo se il faretto vero è cambiato come richiesto.",
         "data": {
           "result": "Cosa è successo?"
         }
       },
       "added": {
         "title": "{name} è pronto",
-        "description": "Hai confermato il controllo del faretto. Completa per creare o aggiornare la luce in Home Assistant, oppure aggiungi un altro faretto.",
+        "description": "Hai confermato il controllo del faretto. Scegli Fine per creare o aggiornare la luce in Home Assistant, oppure aggiungi un altro faretto.",
         "data": {
           "next": "Prossimo passo"
+        }
+      },
+      "failed": {
+        "title": "Operazione non riuscita",
+        "description": "Non ha funzionato. Riprova o torna al menu. Dettaglio tecnico: {error}",
+        "menu_options": {
+          "scan": "Ripeti la scansione",
+          "known_devices": "Riprova",
+          "bind": "Riprova l’associazione",
+          "test": "Ripeti la prova",
+          "verify": "Riprova a confermare",
+          "check": "Contatta di nuovo il faretto",
+          "add_p1": "Reinserisci i dati",
+          "add_p2": "Reinserisci i dati",
+          "features": "Riprova",
+          "rename": "Riprova",
+          "remove": "Riprova",
+          "menu": "Torna al menu"
+        }
+      },
+      "scan_empty": {
+        "title": "Nessun faretto trovato",
+        "description": "Non è arrivato nessun annuncio compatibile. Verifica che il faretto sia in pairing e vicino all’adattatore Bluetooth.",
+        "menu_options": {
+          "scan": "Ripeti la scansione",
+          "add_key": "Aggiungi un faretto con la sua chiave",
+          "menu": "Torna al menu"
+        }
+      },
+      "add_key": {
+        "title": "Aggiungi un faretto con la sua chiave",
+        "description": "Scegli il tipo di faretto. Se non lo conosci, torna al menu e prova prima la ricerca: non servono chiavi. Le chiavi salvate non verranno più mostrate.",
+        "menu_options": {
+          "add_p1": "Beacon P1: indirizzo MAC e chiave beacon",
+          "add_p2": "Beacon P2: chiave locale, chiave beacon e ID nodo",
+          "menu": "Torna al menu"
+        }
+      },
+      "add_p1": {
+        "title": "Aggiungi un faretto Beacon P1",
+        "description": "Servono indirizzo MAC e chiave beacon. Se non hai già la chiave, torna al menu e usa la ricerca.",
+        "data": {
+          "name": "Nome del faretto",
+          "mac": "Indirizzo MAC",
+          "key": "Chiave beacon",
+          "features": "Che cosa sa fare il faretto"
+        },
+        "data_description": {
+          "key": "16 caratteri o 32 cifre esadecimali"
+        }
+      },
+      "add_p2": {
+        "title": "Aggiungi un faretto Beacon P2",
+        "description": "La chiave locale si ricava dalla piattaforma Tuya IoT. Chiave beacon e ID nodo si leggono dai comandi dell’app: i progetti da seguire sono nel README.",
+        "data": {
+          "name": "Nome del faretto",
+          "local_key": "Chiave locale",
+          "beacon_key": "Chiave beacon",
+          "node": "ID nodo",
+          "source": "ID sorgente",
+          "features": "Che cosa sa fare il faretto"
+        },
+        "data_description": {
+          "local_key": "16 caratteri o 32 cifre esadecimali",
+          "beacon_key": "16 caratteri o 32 cifre esadecimali",
+          "node": "Decimale, oppure esadecimale con 0x",
+          "source": "Decimale, oppure esadecimale con 0x. Se non lo conosci, lascia 0x8001."
+        }
+      },
+      "answered": {
+        "title": "{name} ha risposto",
+        "description": "La chiave è giusta e il faretto è raggiungibile. Ora provalo.",
+        "menu_options": {
+          "test": "Prova il faretto",
+          "menu": "Torna al menu"
+        }
+      },
+      "no_answer": {
+        "title": "{name} non ha risposto",
+        "description": "Questo non dimostra che la chiave sia sbagliata: alcuni faretti obbediscono senza mai rispondere. Verifica che il faretto sia acceso e a portata, poi provalo. Se anche la prova non riesce, controlla indirizzo MAC e chiave.",
+        "menu_options": {
+          "check": "Contatta di nuovo il faretto",
+          "test": "Provalo comunque",
+          "add_p1": "Reinserisci i dati",
+          "menu": "Torna al menu"
+        }
+      },
+      "features": {
+        "title": "Funzioni di {name}",
+        "description": "Seleziona solo ciò che il faretto sa fare davvero.",
+        "data": {
+          "features": "Che cosa sa fare il faretto"
+        }
+      },
+      "rename": {
+        "title": "Rinomina {name}",
+        "data": {
+          "name": "Nome del faretto"
+        }
+      },
+      "remove": {
+        "title": "Rimuovere {name}?",
+        "description": "Il faretto viene eliminato dal computer con il Bluetooth e da Home Assistant, insieme alle sue chiavi.",
+        "data": {
+          "confirm": "Sì, rimuovi questo faretto"
         }
       }
     },
     "error": {
-      "cannot_connect": "Impossibile raggiungere il Bluetooth",
-      "invalid_auth": "Token di accesso non valido",
-      "invalid_gateway": "Indirizzo o risposta dell’host Bluetooth non validi",
-      "no_devices": "Nessun annuncio compatibile ricevuto. Verifica che il faretto sia in pairing, poi riprova.",
-      "cannot_scan": "Scansione Bluetooth non riuscita",
-      "cannot_enroll": "Impossibile salvare il faretto selezionato. Ripeti la scansione.",
-      "cannot_bind": "Trasmissione dell’associazione non riuscita",
-      "isolate_target": "Conferma che soltanto il faretto desiderato entrerà nella finestra di associazione",
-      "local_unavailable": "Home Assistant non può accedere a questo adattatore USB Bluetooth",
-      "no_local_adapter": "Nessun adattatore Bluetooth locale è esposto a Home Assistant"
+      "isolate_target": "Spunta la casella: in quei 15 secondi va riacceso solo questo faretto",
+      "invalid_name": "Inserisci un nome da 1 a 80 caratteri",
+      "invalid_mac": "Inserisci un indirizzo MAC, ad esempio DC:23:50:00:00:01",
+      "invalid_key": "Inserisci 16 caratteri o 32 cifre esadecimali",
+      "invalid_number": "Inserisci un numero da 1 a 65535, ad esempio 32769 o 0x8001",
+      "unknown_light": "Questo faretto non esiste più",
+      "bind_not_supported": "Questo faretto si comanda con la sua chiave e non va associato"
     },
     "abort": {
-      "already_configured": "Già configurato. Apri le opzioni dell’integrazione per aggiungere faretti.",
       "cannot_connect": "Impossibile raggiungere il Bluetooth"
     }
   },
@@ -211,22 +414,63 @@
     "action": {
       "options": {
         "test": "Prova il faretto",
-        "bind": "Associa di nuovo"
+        "bind": "Associa di nuovo",
+        "features": "Modifica le funzioni",
+        "rename": "Rinomina",
+        "remove": "Rimuovi"
       }
     },
     "result": {
       "options": {
-        "confirmed": "Sì, il faretto ha cambiato colore",
+        "confirmed": "Sì, il faretto è cambiato",
         "retry": "Nessun cambiamento: riprova l’associazione",
-        "another_color": "Prova un altro colore",
+        "another_color": "Ripeti la prova",
         "cancel": "Torna al menu"
       }
     },
     "next": {
       "options": {
-        "finish": "Completa",
-        "another": "Aggiungi un altro faretto"
+        "finish": "Fine",
+        "another": "Aggiungi un altro faretto",
+        "features": "Attiva bianco e altre funzioni"
       }
+    },
+    "features": {
+      "options": {
+        "color": "Colore",
+        "brightness": "Luminosità (serve per il cursore)",
+        "white": "Bianco",
+        "color_temp": "Temperatura del bianco"
+      }
+    },
+    "color": {
+      "options": {
+        "red": "Rosso",
+        "orange": "Arancione",
+        "yellow": "Giallo",
+        "green": "Verde",
+        "cyan": "Ciano",
+        "blue": "Blu",
+        "purple": "Viola",
+        "magenta": "Magenta"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Impossibile raggiungere il Bluetooth: {error}"
+    },
+    "invalid_auth": {
+      "message": "Il computer con il Bluetooth ha rifiutato il token di accesso"
+    },
+    "command_failed": {
+      "message": "Il comando non è stato trasmesso: {error}"
+    },
+    "unknown_effect": {
+      "message": "Effetto sconosciuto: {effect}"
+    },
+    "remove_unsupported": {
+      "message": "Aggiorna Beacon Cooked sul computer con il Bluetooth per rimuovere i faretti da qui"
     }
   }
 }

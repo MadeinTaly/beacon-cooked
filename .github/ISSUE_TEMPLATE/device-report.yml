@@ -1,0 +1,84 @@
+name: Lamp report
+description: Tell us how a Tuya Beacon lamp behaves, whether or not it works.
+title: "[Lamp] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Please leave out full MAC addresses, access tokens, Wi-Fi details, account names and order numbers, also in screenshots and logs.
+  - type: input
+    id: model
+    attributes:
+      label: Brand and model
+      description: As printed on the lamp or box.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Product link
+      description: Shop or manufacturer page, without tracking parameters.
+  - type: dropdown
+    id: discovery
+    attributes:
+      label: Does the wizard find the lamp?
+      options:
+        - "Yes, in pairing mode"
+        - "Yes, but only outside pairing mode"
+        - "No"
+        - Not tried
+    validations:
+      required: true
+  - type: textarea
+    id: advertisement
+    attributes:
+      label: Bluetooth advertisement
+      description: |
+        In Home Assistant, open the Bluetooth advertisement monitor (or use nRF Connect) and copy the manufacturer data of the lamp, ideally once in pairing mode and once in normal use.
+        The data contains the lamp's MAC address. For manufacturer ID 0xD007 (53255), replace the 12 hex digits after the leading `01` or `04` with `X`. For any other ID, replace the address wherever it appears.
+      placeholder: |
+        Manufacturer ID: 0xD007 (53255)
+        Pairing mode: 01XXXXXXXXXXXX...
+        Normal use: 04XXXXXXXXXXXX...
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: Bluetooth adapter and connection
+      description: Adapter model or chipset, and whether it is local to Home Assistant or behind the gateway.
+      placeholder: USB adapter with RTL8761B, remote gateway
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Home Assistant and Beacon Cooked.
+      placeholder: Home Assistant 2026.12.3, Beacon Cooked 0.4.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      description: Tick only what you saw the lamp do. Home Assistant shows the last command, not the lamp's real state.
+      options:
+        - label: Pairing
+        - label: "On"
+        - label: "Off"
+        - label: Colors match their names
+        - label: Still works after the lamp loses power
+        - label: Other paired lamps stay unaffected
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Wrong colors, delays, range, or how the lamp enters pairing mode.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed MAC addresses, tokens and personal data.
+          required: true

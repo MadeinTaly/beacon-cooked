@@ -5,6 +5,7 @@ The phone application's device-specific key has not been recovered.
 The radio command payload is a big-endian XXTEA block in a 128-bit UUID AD.
 """
 import base64
+import re
 import struct
 
 MASK = 0xffffffff
@@ -93,12 +94,26 @@ def encode(mac, command, sequence, params, key, tp=0):
     return b'\x02\x01\x01\x09\x09' + base64.b64encode(mac) + b'\x11\x07' + xxtea(plain, key)
 
 
-if __name__ == '__main__':
-    mac = bytes.fromhex('dc23509fa49a')
-    # SDK DP 11: HSV, H=0, S=100, V=100 (red). This is a synthetic test key.
-    raw = encode(mac, 7, 123, bytes.fromhex('0b000400006464'), PAIR_KEY)
-    decoded = decode(raw, PAIR_KEY)
-    assert decoded['sequence'] == 123 and decoded['command'] == 7
-    assert ad_fields(raw)[9] == b'3CNQn6Sa'
-    assert xxtea(xxtea(bytes(range(16)), PAIR_KEY), PAIR_KEY, True) == bytes(range(16))
-    print('Synthetic codec checks passed; device key still unverified.')
+
+def parse_key(value):
+    """Device keys are written as 16 ASCII characters or 32 hexadecimal digits."""
+    if isinstance(value, str):
+        if len(value) == 16 and value.isascii():
+            return value.encode()
+        if re.fullmatch('[0-9a-fA-F]{32}', value):
+            return bytes.fromhex(value)
+    raise ValueError('Keys must be 16 ASCII characters or 32 hexadecimal digits')
+
+
+def reply_counter(raw, mac, key):
+    """Return the lamp counter from an authenticated ping reply, or None."""
+    try:
+        data = ad_fields(raw).get(0xff, b'')
+    except ValueError:
+        return None
+    if len(data) != 29 or data[:3] != b'\x07\xd0\x04' or data[3:9] != mac:
+        return None
+    plain = xxtea(data[13:], key, decrypt=True)
+    if plain[:4] != data[9:13] or plain[4] != 0:
+        return None
+    return int.from_bytes(plain[5:8], 'big')
