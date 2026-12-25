@@ -117,6 +117,10 @@ class RadioTests(unittest.TestCase):
             patcher = patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        for name, value in (('AF_BLUETOOTH', 31), ('BTPROTO_HCI', 1)):  # Absent from some Python builds.
+            patcher = patch.object(module.socket, name, value, create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         patcher = patch.object(module.time, 'sleep')
         self.sleep = patcher.start()
         self.addCleanup(patcher.stop)
