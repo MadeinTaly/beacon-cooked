@@ -3,212 +3,310 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add your Beacon lights",
-        "description": "Choose where the Bluetooth adapter is connected.",
-        "data": {
-          "connection_type": "Bluetooth connection"
+        "title": "Where is the Bluetooth adapter?",
+        "description": "Beacon Cooked controls lights over Bluetooth, without the cloud.",
+        "menu_options": {
+          "local": "On this Home Assistant",
+          "remote": "On another computer"
+        },
+        "menu_option_descriptions": {
+          "local": "USB dongle or built-in Bluetooth",
+          "remote": "A PC or Raspberry Pi near the lights, with the Beacon Cooked gateway installed"
         }
       },
       "local": {
-        "title": "Local USB Bluetooth",
-        "description": "Select a Bluetooth adapter accessible to Home Assistant. For Docker or LXC, the host must expose the adapter and permit Bluetooth HCI access.",
+        "title": "Choose the Bluetooth adapter",
+        "description": "Choose the one nearest to the lights.",
         "data": {
-          "adapter": "Bluetooth adapter"
+          "adapter": "Adapter"
+        }
+      },
+      "no_adapter": {
+        "title": "No Bluetooth adapter",
+        "description": "Home Assistant cannot see one. Plug in a USB dongle and try again. With Docker or a virtual machine, the dongle must also be made available to Home Assistant.",
+        "menu_options": {
+          "local": "Try again",
+          "remote": "Use another computer"
+        }
+      },
+      "adapter_blocked": {
+        "title": "Adapter not usable",
+        "description": "Home Assistant can see **{adapter}** but cannot use it. This is common with Docker, LXC and virtual machines: Bluetooth stays with the computer that hosts them.\n\nThe easiest way is to install the Beacon Cooked gateway on that computer.",
+        "menu_options": {
+          "remote": "Use the gateway on that computer",
+          "local": "Try again"
         }
       },
       "remote": {
-        "title": "Bluetooth on another machine",
-        "description": "Connect to the Beacon Cooked service on the machine that has your Bluetooth adapter. Then add the lights here.",
+        "title": "Connect the other computer",
+        "description": "The Beacon Cooked gateway must already be installed on the computer with Bluetooth. The question mark at the top opens the instructions.",
         "data": {
-          "gateway_url": "URL of the computer with Bluetooth",
-          "token": "Access token"
+          "gateway_url": "Address",
+          "token": "Token"
+        },
+        "data_description": {
+          "gateway_url": "For example 192.168.1.10. Port 8787 is added for you.",
+          "token": "It is on that computer, in /etc/tuya-beacon/config.json"
+        }
+      },
+      "reauth_confirm": {
+        "title": "The token has changed",
+        "description": "The computer with Bluetooth no longer accepts the saved one. Enter the current one.",
+        "data": {
+          "token": "Token"
+        },
+        "data_description": {
+          "token": "It is on that computer, in /etc/tuya-beacon/config.json"
         }
       },
       "menu": {
-        "title": "Your Beacon lights",
+        "title": "Your lights",
+        "description": "Ready: {lights}",
         "menu_options": {
-          "scan": "Find and add a light",
+          "scan": "Add a light",
           "add_key": "Add a light with its key",
-          "known_devices": "Manage existing lights",
+          "known_devices": "Manage a light",
           "finish": "Finish"
+        },
+        "menu_option_descriptions": {
+          "scan": "Automatic search, no keys needed",
+          "add_key": "For Beacon P2 lights, or if you already have the key",
+          "known_devices": "Test, rename, bind again or remove it"
         }
       },
       "scan": {
-        "title": "Find your light",
-        "description": "Put the light in pairing mode following its instructions, keep it close to the adapter and submit. The search takes 8 seconds."
-      },
-      "select_device": {
-        "title": "Choose a discovered light",
-        "description": "Only devices matching the observed Tuya Beacon packet format are listed. The ones marked \"pairing\" are in pairing mode now. Compatibility is checked with a color test.",
-        "data": {
-          "device": "Discovered light (MAC and signal)",
-          "name": "Light name"
-        }
-      },
-      "known_devices": {
-        "title": "Existing lights",
-        "data": {
-          "device": "Light",
-          "action": "Action"
-        }
-      },
-      "bind": {
-        "title": "Associate {name}",
-        "description": "Switch this light off. Submit and switch it back on at once: you have 15 seconds. Meanwhile do not switch on any other Beacon light. No reset is needed.",
-        "data": {
-          "only_target": "I will switch only this light back on"
-        }
-      },
-      "test": {
-        "title": "Test {name}",
-        "description": "Choose what to send and submit. Check the actual light, not just its HA state.",
-        "data": {
-          "effect": "Test color",
-          "on": "Switch the light on (leave off to switch it off)"
-        }
-      },
-      "verify": {
-        "title": "Did {name} obey?",
-        "description": "Confirm only if the actual light changed as requested.",
-        "data": {
-          "result": "What happened?"
-        }
-      },
-      "added": {
-        "title": "{name} is ready",
-        "description": "Its control was physically confirmed. Finish to create or refresh the light in Home Assistant, or add another light.",
-        "data": {
-          "next": "Next step"
-        }
-      },
-      "failed": {
-        "title": "That did not work",
-        "description": "It did not work. Try again or go back to the menu. Technical detail: {error}",
+        "title": "Add a light",
+        "description": "Switch the light on and keep it within a few metres of the Bluetooth adapter.\n\nIf it is new, also put it in pairing mode as its instructions say: usually you switch it on and off 3 times in a row until it blinks. If it already works with the app or a remote, there is no need.",
         "menu_options": {
-          "scan": "Scan again",
-          "known_devices": "Try again",
-          "bind": "Try association again",
-          "test": "Try the test again",
-          "verify": "Try to confirm again",
-          "check": "Contact the light again",
-          "add_p1": "Enter the data again",
-          "add_p2": "Enter the data again",
-          "features": "Try again",
-          "rename": "Try again",
-          "remove": "Try again",
-          "menu": "Back to the menu"
+          "scanning": "Search for the light",
+          "add_key": "I already have the light’s key",
+          "menu": "Back to your lights",
+          "finish": "Do this later"
+        },
+        "menu_option_descriptions": {
+          "scanning": "Takes half a minute at most"
         }
+      },
+      "scanning": {
+        "title": "Searching"
       },
       "scan_empty": {
         "title": "No light found",
-        "description": "No compatible announcements received. Make sure the light is in pairing mode and close to the Bluetooth adapter.",
+        "description": "Check that the light is on and within a few metres of the adapter. Then put it in pairing mode, until it blinks, and search again.\n\nSome lights cannot be found this way: they need their keys.",
         "menu_options": {
-          "scan": "Scan again",
-          "add_key": "Add a light with its key",
-          "menu": "Back to the menu"
+          "scanning": "Search again",
+          "add_key": "Add with the key",
+          "menu": "Back to your lights",
+          "finish": "Do this later"
+        }
+      },
+      "select_device": {
+        "title": "Light found",
+        "description": "“pairing” marks lights in pairing mode, ✓ the ones already added.",
+        "data": {
+          "device": "Light",
+          "name": "What do you want to call it?"
+        },
+        "data_description": {
+          "device": "The closer the number is to zero, the nearer the light"
         }
       },
       "add_key": {
-        "title": "Add a light with its key",
-        "description": "Choose the type of light. If you do not know it, go back to the menu and try the search first: it needs no keys. Saved keys are never shown again.",
+        "title": "Which kind of light is it?",
+        "description": "If you do not know, search first: no keys are needed.",
         "menu_options": {
-          "add_p1": "Beacon P1: MAC address and beacon key",
-          "add_p2": "Beacon P2: local key, beacon key and node ID",
-          "menu": "Back to the menu"
+          "add_p1": "Beacon P1",
+          "add_p2": "Beacon P2",
+          "scan": "Search instead"
+        },
+        "menu_option_descriptions": {
+          "add_p1": "Needs the MAC address and the beacon key",
+          "add_p2": "Needs the local key, the beacon key and the node ID"
         }
       },
       "add_p1": {
         "title": "Add a Beacon P1 light",
-        "description": "You need the MAC address and the beacon key. If you do not already have the key, go back to the menu and use the search.",
+        "description": "Keys are stored locally and never shown again.",
         "data": {
-          "name": "Light name",
+          "name": "What do you want to call it?",
           "mac": "MAC address",
           "key": "Beacon key",
-          "features": "What the light can do"
+          "features": "What it can do"
         },
         "data_description": {
+          "mac": "For example DC:23:50:00:00:01",
           "key": "16 characters or 32 hexadecimal digits"
         }
       },
       "add_p2": {
         "title": "Add a Beacon P2 light",
-        "description": "The local key comes from the Tuya IoT platform. The beacon key and the node ID are read from the commands of the app: the projects to follow are in the README.",
+        "description": "The local key comes from the Tuya IoT platform. The beacon key and node ID are read from the app’s commands: the README lists projects that explain how. Keys are stored locally and never shown again.",
         "data": {
-          "name": "Light name",
+          "name": "What do you want to call it?",
           "local_key": "Local key",
           "beacon_key": "Beacon key",
           "node": "Node ID",
           "source": "Source ID",
-          "features": "What the light can do"
+          "features": "What it can do"
         },
         "data_description": {
           "local_key": "16 characters or 32 hexadecimal digits",
           "beacon_key": "16 characters or 32 hexadecimal digits",
           "node": "Decimal, or hexadecimal with 0x",
-          "source": "Decimal, or hexadecimal with 0x. Keep 0x8001 if you do not know it."
+          "source": "If you do not know it, leave 0x8001"
         }
       },
-      "answered": {
-        "title": "{name} answered",
-        "description": "The key is right and the light is in range. Now test it.",
-        "menu_options": {
-          "test": "Test the light",
-          "menu": "Back to the menu"
-        }
+      "checking": {
+        "title": "Contacting the light"
       },
       "no_answer": {
-        "title": "{name} did not answer",
-        "description": "This does not prove that the key is wrong: some lights obey without ever answering. Make sure the light is powered and in range, then test it. If the test fails too, check the MAC address and the key.",
+        "title": "The light did not answer",
+        "description": "Some lights obey without ever answering: check that **{name}** is on and close by, then test it. If nothing changes, check the MAC address and key.",
         "menu_options": {
-          "check": "Contact the light again",
-          "test": "Test it anyway",
-          "add_p1": "Enter the data again",
-          "menu": "Back to the menu"
+          "testing": "Test it anyway",
+          "checking": "Contact it again",
+          "add_p1": "Correct the details",
+          "menu": "Back to your lights"
+        }
+      },
+      "bind": {
+        "title": "Bind the light",
+        "description": "1. Switch **{name}** off at the wall.\n2. Press **It is off, start**.\n3. Switch it back on at once.\n\nDo not switch on other Beacon lights meanwhile, or they will bind too. The light does not need a reset.",
+        "menu_options": {
+          "binding": "It is off, start",
+          "menu": "Cancel"
+        }
+      },
+      "binding": {
+        "title": "Switch the light back on"
+      },
+      "testing_color": {
+        "title": "Watch the light"
+      },
+      "testing_switch": {
+        "title": "Watch the light"
+      },
+      "white_testing": {
+        "title": "Watch the light"
+      },
+      "verify_color": {
+        "title": "Did it turn red, then blue?",
+        "description": "What counts is what **{name}** did in front of you: it cannot tell Home Assistant by itself.",
+        "menu_options": {
+          "confirmed": "Yes, it works",
+          "testing": "I missed it, repeat",
+          "bind": "No, bind it again",
+          "menu": "Back to your lights"
+        }
+      },
+      "verify_switch": {
+        "title": "Did it switch off, then on?",
+        "description": "What counts is what **{name}** did in front of you: it cannot tell Home Assistant by itself.",
+        "menu_options": {
+          "confirmed": "Yes, it works",
+          "testing": "I missed it, repeat",
+          "bind": "No, bind it again",
+          "menu": "Back to your lights"
+        }
+      },
+      "added": {
+        "title": "It works!",
+        "description": "Press **Finish**: you will find **{name}** among your Home Assistant lights.",
+        "menu_options": {
+          "finish": "Finish",
+          "white_testing": "Test white light",
+          "scan": "Add another light"
+        },
+        "menu_option_descriptions": {
+          "white_testing": "If the light also has white LEDs"
+        }
+      },
+      "verify_white": {
+        "title": "Did it turn white?",
+        "description": "If so, Home Assistant will also offer white light.",
+        "menu_options": {
+          "white_confirmed": "Yes, it is white",
+          "white_testing": "I missed it, repeat",
+          "added": "No, keep colours only"
+        }
+      },
+      "known_devices": {
+        "title": "Which light?",
+        "description": "⚠ marks a light that is not finished: bind it and test it.",
+        "data": {
+          "device": "Light"
+        }
+      },
+      "manage": {
+        "title": "Manage the light",
+        "description": "**{name}**: what do you want to do?",
+        "menu_options": {
+          "testing": "Test it",
+          "bind": "Bind it again",
+          "white_testing": "Test white light",
+          "features": "Choose which controls to show",
+          "rename": "Rename it",
+          "remove": "Remove it",
+          "menu": "Back to your lights"
+        },
+        "menu_option_descriptions": {
+          "bind": "If it no longer obeys",
+          "white_testing": "If the light also has white LEDs"
         }
       },
       "features": {
-        "title": "Features of {name}",
-        "description": "Select only what the light can really do.",
+        "title": "Controls of the light",
+        "description": "Choose which controls of **{name}** to show in Home Assistant.",
         "data": {
-          "features": "What the light can do"
+          "features": "Controls"
         }
       },
       "rename": {
-        "title": "Rename {name}",
+        "title": "Rename the light",
         "data": {
-          "name": "Light name"
+          "name": "New name"
         }
       },
       "remove": {
-        "title": "Remove {name}?",
-        "description": "The light is deleted from the computer with Bluetooth and from Home Assistant, together with its keys.",
-        "data": {
-          "confirm": "Yes, remove this light"
+        "title": "Remove the light?",
+        "description": "**{name}** will disappear from Home Assistant together with its keys. You can add it again.",
+        "menu_options": {
+          "removed": "Yes, remove it",
+          "manage": "Cancel"
         }
       },
-      "reauth_confirm": {
-        "title": "Access token refused",
-        "description": "The computer with Bluetooth no longer accepts the saved token. Enter the current one.",
-        "data": {
-          "token": "Access token"
+      "failed": {
+        "title": "That did not work",
+        "description": "Try again or go back.\n\nTechnical detail: {error}",
+        "menu_options": {
+          "scanning": "Try again",
+          "checking": "Try again",
+          "bind": "Try again",
+          "testing": "Try again",
+          "confirmed": "Try again",
+          "white_testing": "Try again",
+          "white_confirmed": "Try again",
+          "known_devices": "Try again",
+          "features": "Try again",
+          "rename": "Try again",
+          "removed": "Try again",
+          "add_p1": "Correct the details",
+          "add_p2": "Correct the details",
+          "menu": "Back to your lights",
+          "finish": "Leave"
         }
       }
     },
     "error": {
-      "cannot_connect": "Cannot reach Bluetooth",
-      "invalid_auth": "Invalid access token",
-      "invalid_gateway": "Invalid address or response from the computer with Bluetooth",
-      "isolate_target": "Tick the box: in those 15 seconds only this light must be switched back on",
-      "local_unavailable": "Home Assistant cannot access this USB Bluetooth adapter",
-      "no_local_adapter": "No local Bluetooth adapter is exposed to Home Assistant",
-      "adapter_unavailable": "The computer with Bluetooth answers, but its Bluetooth adapter does not",
-      "corrupt_storage": "The saved Beacon Cooked files for this adapter are corrupt. Restore .storage/beacon_cooked from a backup.",
       "invalid_name": "Enter a name of 1 to 80 characters",
       "invalid_mac": "Enter a MAC address such as DC:23:50:00:00:01",
       "invalid_key": "Enter 16 characters or 32 hexadecimal digits",
       "invalid_number": "Enter a number from 1 to 65535, for example 32769 or 0x8001",
-      "unknown_light": "This light no longer exists",
-      "bind_not_supported": "This light is controlled with its key and needs no association"
+      "cannot_connect": "The computer does not answer. Check the address and that the Beacon Cooked gateway is running.",
+      "invalid_auth": "The token is not right",
+      "invalid_gateway": "There is no Beacon Cooked gateway at this address",
+      "adapter_unavailable": "The computer answers, but its Bluetooth adapter does not",
+      "corrupt_storage": "The saved Beacon Cooked files for this adapter are corrupt. Restore .storage/beacon_cooked from a backup."
     },
     "abort": {
       "already_configured": "Already configured. Open the integration options to add lights.",
@@ -217,184 +315,272 @@
       "reauth_successful": "Access token updated",
       "reconfigure_successful": "Connection updated",
       "wrong_gateway": "This is a different computer with Bluetooth. Add it as a new integration instead."
+    },
+    "progress": {
+      "scanning": "Looking for lights that are on nearby. It may take half a minute.",
+      "checking": "Asking the light to answer.",
+      "binding": "**Switch {name} back on now** and leave it on.\n\nYou have 15 seconds.",
+      "testing_color": "{name} should turn **red**, then **blue**.",
+      "testing_switch": "{name} should switch **off**, then back **on**.",
+      "white_testing": "{name} should turn **blue**, then **white**."
     }
   },
   "options": {
     "step": {
       "menu": {
-        "title": "Your Beacon lights",
+        "title": "Your lights",
+        "description": "Ready: {lights}",
         "menu_options": {
-          "scan": "Find and add a light",
+          "scan": "Add a light",
           "add_key": "Add a light with its key",
-          "known_devices": "Manage existing lights",
+          "known_devices": "Manage a light",
           "finish": "Finish"
+        },
+        "menu_option_descriptions": {
+          "scan": "Automatic search, no keys needed",
+          "add_key": "For Beacon P2 lights, or if you already have the key",
+          "known_devices": "Test, rename, bind again or remove it"
         }
       },
       "scan": {
-        "title": "Find your light",
-        "description": "Put the light in pairing mode following its instructions, keep it close to the adapter and submit. The search takes 8 seconds."
-      },
-      "select_device": {
-        "title": "Choose a discovered light",
-        "description": "Only devices matching the observed Tuya Beacon packet format are listed. The ones marked \"pairing\" are in pairing mode now. Compatibility is checked with a color test.",
-        "data": {
-          "device": "Discovered light (MAC and signal)",
-          "name": "Light name"
-        }
-      },
-      "known_devices": {
-        "title": "Existing lights",
-        "data": {
-          "device": "Light",
-          "action": "Action"
-        }
-      },
-      "bind": {
-        "title": "Associate {name}",
-        "description": "Switch this light off. Submit and switch it back on at once: you have 15 seconds. Meanwhile do not switch on any other Beacon light. No reset is needed.",
-        "data": {
-          "only_target": "I will switch only this light back on"
-        }
-      },
-      "test": {
-        "title": "Test {name}",
-        "description": "Choose what to send and submit. Check the actual light, not just its HA state.",
-        "data": {
-          "effect": "Test color",
-          "on": "Switch the light on (leave off to switch it off)"
-        }
-      },
-      "verify": {
-        "title": "Did {name} obey?",
-        "description": "Confirm only if the actual light changed as requested.",
-        "data": {
-          "result": "What happened?"
-        }
-      },
-      "added": {
-        "title": "{name} is ready",
-        "description": "Its control was physically confirmed. Finish to create or refresh the light in Home Assistant, or add another light.",
-        "data": {
-          "next": "Next step"
-        }
-      },
-      "failed": {
-        "title": "That did not work",
-        "description": "It did not work. Try again or go back to the menu. Technical detail: {error}",
+        "title": "Add a light",
+        "description": "Switch the light on and keep it within a few metres of the Bluetooth adapter.\n\nIf it is new, also put it in pairing mode as its instructions say: usually you switch it on and off 3 times in a row until it blinks. If it already works with the app or a remote, there is no need.",
         "menu_options": {
-          "scan": "Scan again",
-          "known_devices": "Try again",
-          "bind": "Try association again",
-          "test": "Try the test again",
-          "verify": "Try to confirm again",
-          "check": "Contact the light again",
-          "add_p1": "Enter the data again",
-          "add_p2": "Enter the data again",
-          "features": "Try again",
-          "rename": "Try again",
-          "remove": "Try again",
-          "menu": "Back to the menu"
+          "scanning": "Search for the light",
+          "add_key": "I already have the light’s key",
+          "menu": "Back to your lights",
+          "finish": "Do this later"
+        },
+        "menu_option_descriptions": {
+          "scanning": "Takes half a minute at most"
         }
+      },
+      "scanning": {
+        "title": "Searching"
       },
       "scan_empty": {
         "title": "No light found",
-        "description": "No compatible announcements received. Make sure the light is in pairing mode and close to the Bluetooth adapter.",
+        "description": "Check that the light is on and within a few metres of the adapter. Then put it in pairing mode, until it blinks, and search again.\n\nSome lights cannot be found this way: they need their keys.",
         "menu_options": {
-          "scan": "Scan again",
-          "add_key": "Add a light with its key",
-          "menu": "Back to the menu"
+          "scanning": "Search again",
+          "add_key": "Add with the key",
+          "menu": "Back to your lights",
+          "finish": "Do this later"
+        }
+      },
+      "select_device": {
+        "title": "Light found",
+        "description": "“pairing” marks lights in pairing mode, ✓ the ones already added.",
+        "data": {
+          "device": "Light",
+          "name": "What do you want to call it?"
+        },
+        "data_description": {
+          "device": "The closer the number is to zero, the nearer the light"
         }
       },
       "add_key": {
-        "title": "Add a light with its key",
-        "description": "Choose the type of light. If you do not know it, go back to the menu and try the search first: it needs no keys. Saved keys are never shown again.",
+        "title": "Which kind of light is it?",
+        "description": "If you do not know, search first: no keys are needed.",
         "menu_options": {
-          "add_p1": "Beacon P1: MAC address and beacon key",
-          "add_p2": "Beacon P2: local key, beacon key and node ID",
-          "menu": "Back to the menu"
+          "add_p1": "Beacon P1",
+          "add_p2": "Beacon P2",
+          "scan": "Search instead"
+        },
+        "menu_option_descriptions": {
+          "add_p1": "Needs the MAC address and the beacon key",
+          "add_p2": "Needs the local key, the beacon key and the node ID"
         }
       },
       "add_p1": {
         "title": "Add a Beacon P1 light",
-        "description": "You need the MAC address and the beacon key. If you do not already have the key, go back to the menu and use the search.",
+        "description": "Keys are stored locally and never shown again.",
         "data": {
-          "name": "Light name",
+          "name": "What do you want to call it?",
           "mac": "MAC address",
           "key": "Beacon key",
-          "features": "What the light can do"
+          "features": "What it can do"
         },
         "data_description": {
+          "mac": "For example DC:23:50:00:00:01",
           "key": "16 characters or 32 hexadecimal digits"
         }
       },
       "add_p2": {
         "title": "Add a Beacon P2 light",
-        "description": "The local key comes from the Tuya IoT platform. The beacon key and the node ID are read from the commands of the app: the projects to follow are in the README.",
+        "description": "The local key comes from the Tuya IoT platform. The beacon key and node ID are read from the app’s commands: the README lists projects that explain how. Keys are stored locally and never shown again.",
         "data": {
-          "name": "Light name",
+          "name": "What do you want to call it?",
           "local_key": "Local key",
           "beacon_key": "Beacon key",
           "node": "Node ID",
           "source": "Source ID",
-          "features": "What the light can do"
+          "features": "What it can do"
         },
         "data_description": {
           "local_key": "16 characters or 32 hexadecimal digits",
           "beacon_key": "16 characters or 32 hexadecimal digits",
           "node": "Decimal, or hexadecimal with 0x",
-          "source": "Decimal, or hexadecimal with 0x. Keep 0x8001 if you do not know it."
+          "source": "If you do not know it, leave 0x8001"
         }
       },
-      "answered": {
-        "title": "{name} answered",
-        "description": "The key is right and the light is in range. Now test it.",
-        "menu_options": {
-          "test": "Test the light",
-          "menu": "Back to the menu"
-        }
+      "checking": {
+        "title": "Contacting the light"
       },
       "no_answer": {
-        "title": "{name} did not answer",
-        "description": "This does not prove that the key is wrong: some lights obey without ever answering. Make sure the light is powered and in range, then test it. If the test fails too, check the MAC address and the key.",
+        "title": "The light did not answer",
+        "description": "Some lights obey without ever answering: check that **{name}** is on and close by, then test it. If nothing changes, check the MAC address and key.",
         "menu_options": {
-          "check": "Contact the light again",
-          "test": "Test it anyway",
-          "add_p1": "Enter the data again",
-          "menu": "Back to the menu"
+          "testing": "Test it anyway",
+          "checking": "Contact it again",
+          "add_p1": "Correct the details",
+          "menu": "Back to your lights"
+        }
+      },
+      "bind": {
+        "title": "Bind the light",
+        "description": "1. Switch **{name}** off at the wall.\n2. Press **It is off, start**.\n3. Switch it back on at once.\n\nDo not switch on other Beacon lights meanwhile, or they will bind too. The light does not need a reset.",
+        "menu_options": {
+          "binding": "It is off, start",
+          "menu": "Cancel"
+        }
+      },
+      "binding": {
+        "title": "Switch the light back on"
+      },
+      "testing_color": {
+        "title": "Watch the light"
+      },
+      "testing_switch": {
+        "title": "Watch the light"
+      },
+      "white_testing": {
+        "title": "Watch the light"
+      },
+      "verify_color": {
+        "title": "Did it turn red, then blue?",
+        "description": "What counts is what **{name}** did in front of you: it cannot tell Home Assistant by itself.",
+        "menu_options": {
+          "confirmed": "Yes, it works",
+          "testing": "I missed it, repeat",
+          "bind": "No, bind it again",
+          "menu": "Back to your lights"
+        }
+      },
+      "verify_switch": {
+        "title": "Did it switch off, then on?",
+        "description": "What counts is what **{name}** did in front of you: it cannot tell Home Assistant by itself.",
+        "menu_options": {
+          "confirmed": "Yes, it works",
+          "testing": "I missed it, repeat",
+          "bind": "No, bind it again",
+          "menu": "Back to your lights"
+        }
+      },
+      "added": {
+        "title": "It works!",
+        "description": "Press **Finish**: you will find **{name}** among your Home Assistant lights.",
+        "menu_options": {
+          "finish": "Finish",
+          "white_testing": "Test white light",
+          "scan": "Add another light"
+        },
+        "menu_option_descriptions": {
+          "white_testing": "If the light also has white LEDs"
+        }
+      },
+      "verify_white": {
+        "title": "Did it turn white?",
+        "description": "If so, Home Assistant will also offer white light.",
+        "menu_options": {
+          "white_confirmed": "Yes, it is white",
+          "white_testing": "I missed it, repeat",
+          "added": "No, keep colours only"
+        }
+      },
+      "known_devices": {
+        "title": "Which light?",
+        "description": "⚠ marks a light that is not finished: bind it and test it.",
+        "data": {
+          "device": "Light"
+        }
+      },
+      "manage": {
+        "title": "Manage the light",
+        "description": "**{name}**: what do you want to do?",
+        "menu_options": {
+          "testing": "Test it",
+          "bind": "Bind it again",
+          "white_testing": "Test white light",
+          "features": "Choose which controls to show",
+          "rename": "Rename it",
+          "remove": "Remove it",
+          "menu": "Back to your lights"
+        },
+        "menu_option_descriptions": {
+          "bind": "If it no longer obeys",
+          "white_testing": "If the light also has white LEDs"
         }
       },
       "features": {
-        "title": "Features of {name}",
-        "description": "Select only what the light can really do.",
+        "title": "Controls of the light",
+        "description": "Choose which controls of **{name}** to show in Home Assistant.",
         "data": {
-          "features": "What the light can do"
+          "features": "Controls"
         }
       },
       "rename": {
-        "title": "Rename {name}",
+        "title": "Rename the light",
         "data": {
-          "name": "Light name"
+          "name": "New name"
         }
       },
       "remove": {
-        "title": "Remove {name}?",
-        "description": "The light is deleted from the computer with Bluetooth and from Home Assistant, together with its keys.",
-        "data": {
-          "confirm": "Yes, remove this light"
+        "title": "Remove the light?",
+        "description": "**{name}** will disappear from Home Assistant together with its keys. You can add it again.",
+        "menu_options": {
+          "removed": "Yes, remove it",
+          "manage": "Cancel"
+        }
+      },
+      "failed": {
+        "title": "That did not work",
+        "description": "Try again or go back.\n\nTechnical detail: {error}",
+        "menu_options": {
+          "scanning": "Try again",
+          "checking": "Try again",
+          "bind": "Try again",
+          "testing": "Try again",
+          "confirmed": "Try again",
+          "white_testing": "Try again",
+          "white_confirmed": "Try again",
+          "known_devices": "Try again",
+          "features": "Try again",
+          "rename": "Try again",
+          "removed": "Try again",
+          "add_p1": "Correct the details",
+          "add_p2": "Correct the details",
+          "menu": "Back to your lights",
+          "finish": "Leave"
         }
       }
     },
     "error": {
-      "isolate_target": "Tick the box: in those 15 seconds only this light must be switched back on",
       "invalid_name": "Enter a name of 1 to 80 characters",
       "invalid_mac": "Enter a MAC address such as DC:23:50:00:00:01",
       "invalid_key": "Enter 16 characters or 32 hexadecimal digits",
-      "invalid_number": "Enter a number from 1 to 65535, for example 32769 or 0x8001",
-      "unknown_light": "This light no longer exists",
-      "bind_not_supported": "This light is controlled with its key and needs no association"
+      "invalid_number": "Enter a number from 1 to 65535, for example 32769 or 0x8001"
     },
     "abort": {
       "cannot_connect": "Cannot reach Bluetooth"
+    },
+    "progress": {
+      "scanning": "Looking for lights that are on nearby. It may take half a minute.",
+      "checking": "Asking the light to answer.",
+      "binding": "**Switch {name} back on now** and leave it on.\n\nYou have 15 seconds.",
+      "testing_color": "{name} should turn **red**, then **blue**.",
+      "testing_switch": "{name} should switch **off**, then back **on**.",
+      "white_testing": "{name} should turn **blue**, then **white**."
     }
   },
   "entity": {
@@ -405,36 +591,6 @@
     }
   },
   "selector": {
-    "connection_type": {
-      "options": {
-        "local": "USB Bluetooth on this machine",
-        "remote": "Bluetooth on another machine"
-      }
-    },
-    "action": {
-      "options": {
-        "test": "Test the light",
-        "bind": "Associate again",
-        "features": "Change its features",
-        "rename": "Rename",
-        "remove": "Remove"
-      }
-    },
-    "result": {
-      "options": {
-        "confirmed": "Yes, the light changed",
-        "retry": "No change: retry association",
-        "another_color": "Repeat the test",
-        "cancel": "Return to the menu"
-      }
-    },
-    "next": {
-      "options": {
-        "finish": "Finish",
-        "another": "Add another light",
-        "features": "Turn on white and other features"
-      }
-    },
     "features": {
       "options": {
         "color": "Color",
@@ -443,16 +599,9 @@
         "color_temp": "White temperature"
       }
     },
-    "color": {
+    "device": {
       "options": {
-        "red": "Red",
-        "orange": "Orange",
-        "yellow": "Yellow",
-        "green": "Green",
-        "cyan": "Cyan",
-        "blue": "Blue",
-        "purple": "Purple",
-        "magenta": "Magenta"
+        "rescan": "Search again"
       }
     }
   },

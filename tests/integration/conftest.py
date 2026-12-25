@@ -3,6 +3,7 @@ import json
 import re
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,7 @@ sys.path.insert(0, str(ROOT / 'gateway'))
 import custom_components  # noqa: E402, F401  Before the package of the same name in the old test plugin.
 from codec import PAIR_KEY, ad_fields, crc, decode, xxtea  # noqa: E402
 from server import Gateway, open_server  # noqa: E402
+from custom_components.tuya_beacon import config_flow  # noqa: E402
 
 DOMAIN = 'tuya_beacon'
 GATEWAY_ID = 'test-host'
@@ -36,6 +38,7 @@ BULB = {'id': 'dc2350000010', 'name': 'Bulb', 'protocol': 'p1_key', 'mac': 'DC:2
         'sender': 'c2:00:00:00:00:03', 'association': 'user_confirmed'}
 STRIP = {'id': 'p2-0005-8001', 'name': 'Strip', 'protocol': 'p2', 'local_key': KEY, 'beacon_key': BEACON_KEY,
          'node': 5, 'source': 0x8001, 'sender': 'c2:00:00:00:00:04', 'association': 'user_confirmed'}
+list_adapters = config_flow.list_adapters  # the real one, replaced in every test
 COMPONENT = ROOT / 'custom_components' / DOMAIN
 TRANSLATIONS = {name: json.loads((COMPONENT / name).read_text())
                 for name in ('strings.json', 'translations/en.json', 'translations/it.json')}
@@ -117,6 +120,9 @@ class FakeRadio:
         self.frames = []
         self.lamps = []
         self.bound = []  # lamps associated by a pairing transmission
+        self.scans = 0
+        self.found_after = 0  # scans that hear nothing before the lamps do announce themselves
+        self.hold = None  # an event that keeps the adapter busy until it is set
 
     def probe(self):
         if self.fail:
@@ -131,6 +137,8 @@ class FakeRadio:
     def send(self, frame):
         if self.fail:
             raise RuntimeError('radio unavailable')
+        if self.hold:
+            self.hold.wait(5)
         self.frames.append(frame)
         try:
             message = decode(frame, PAIR_KEY)
@@ -146,7 +154,12 @@ class FakeRadio:
 
     def listen(self, seconds, stop_when=None):
         self.probe()
-        heard = [(unhex(x), b'\x1e\xff\x07\xd0\x01' + unhex(x) + bytes(20), -50) for x in self.pairing]
+        if self.hold:
+            self.hold.wait(5)
+        time.sleep(0.01)  # a scan never ends at once
+        self.scans += 1
+        nearby = self.pairing if self.scans > self.found_after else []
+        heard = [(unhex(x), b'\x1e\xff\x07\xd0\x01' + unhex(x) + bytes(20), -50) for x in nearby]
         for lamp in self.lamps:
             if lamp.answer:
                 heard.append((lamp.mac, lamp.answer, -50))
@@ -178,6 +191,9 @@ class OldGateway(Gateway):
         lights = [{**{k: x.get(k) for k in old}, 'protocol': 'tuya_beacon_xxtea_v1',
                    'state': {k: v for k, v in x['state'].items() if k in ('on', 'effect')}} for x in info['lights']]
         return {**{k: v for k, v in info.items() if k not in ('version', 'api_level')}, 'lights': lights}
+
+    def enroll(self, body):
+        return {k: v for k, v in super().enroll(body).items() if k in ('id', 'name', 'association')}
 
     def execute(self, light_id, body, pair=False):
         if not pair and set(body) - {'on', 'effect'}:
@@ -249,6 +265,32 @@ def background_threads():
             thread.join(5)
 
 
+@pytest.fixture(autouse=True)
+def no_real_radio(monkeypatch):
+    """The machine running the tests may have an adapter in use."""
+    def refuse(*args, **kwargs):
+        raise AssertionError('a test tried to open a real Bluetooth adapter')
+    for package in ('beacon', 'custom_components.tuya_beacon.beacon'):
+        for method in ('__init__', '_channel', 'command'):
+            monkeypatch.setattr(f'{package}.radio.Radio.{method}', refuse)
+
+
+@pytest.fixture(autouse=True)
+def adapters(monkeypatch):
+    """The Bluetooth adapters of the Home Assistant machine; no pauses between test colors."""
+    found = {'hci0': 'USB dongle (hci0)'}
+    monkeypatch.setattr(config_flow, 'list_adapters', lambda: found)
+    monkeypatch.setattr(config_flow, 'TEST_PAUSE', 0)
+    return found
+
+
+@pytest.fixture(autouse=True)
+def no_deprecated_calls(caplog):
+    yield
+    reported = [x.getMessage() for x in caplog.get_records('call') if 'Detected that custom integration' in x.getMessage()]
+    assert reported == []
+
+
 @pytest.fixture
 def gateway(enable_custom_integrations, socket_enabled, tmp_path):
     path = tmp_path / 'gateway'
@@ -292,8 +334,13 @@ def entity_id(hass):
     return find
 
 
+def placeholders(text):
+    return set(re.findall(r'{(\w+)}', text))
+
+
 def assert_translated(category, result):
     """Everything this dialog shows must have a text in every language."""
+    supplied = set(result.get('description_placeholders') or {})
     for name, strings in TRANSLATIONS.items():
         texts = strings[category]
         if result['type'] is FlowResultType.ABORT:
@@ -302,11 +349,15 @@ def assert_translated(category, result):
         step = texts['step'].get(result['step_id'], {})
         where = (name, category, result['step_id'])
         assert step.get('title'), where
-        placeholders = set(re.findall(r'{(\w+)}', step['title'] + step.get('description', '')))
-        assert placeholders <= set(result.get('description_placeholders') or {}), where
+        assert not placeholders(step['title']), (*where, 'the frontend does not fill titles')
+        assert placeholders(step.get('description', '')) <= supplied, where
+        if result['type'] is FlowResultType.SHOW_PROGRESS:
+            text = texts['progress'].get(result['progress_action'])
+            assert text and placeholders(text) <= supplied, where
         if result['type'] is FlowResultType.MENU:
             for option in result['menu_options']:
                 assert step['menu_options'].get(option), (*where, option)
+            assert set(step.get('menu_option_descriptions', {})) <= set(step['menu_options']), where
             continue
         for error in (result.get('errors') or {}).values():
             assert texts['error'].get(error), (*where, error)
@@ -315,39 +366,69 @@ def assert_translated(category, result):
             assert step['data'].get(str(field)), (*where, str(field))
             if isinstance(kind, SelectSelector) and (key := kind.config.get('translation_key')):
                 for option in kind.config['options']:
+                    if isinstance(option, dict):  # brings its own label
+                        option = option['value']
+                        if option != 'rescan':
+                            continue
                     assert strings['selector'][key]['options'].get(option), (*where, key, option)
 
 
 class Wizard:
-    """Drives a flow through its dialogs, as the frontend does."""
+    """Uses a flow as the frontend does; every action returns the step, or the outcome, it leads to."""
 
-    def __init__(self, manager, category):
-        self.manager, self.category = manager, category
+    def __init__(self, hass, manager, category):
+        self.hass, self.manager, self.category = hass, manager, category
+        self.spinners = []
 
-    async def start(self, handler, **kwargs):
-        return self._shown(await self.manager.async_init(handler, **kwargs))
+    async def open(self, handler, **kwargs):
+        return await self._show(await self.manager.async_init(handler, **kwargs))
 
     async def resume(self, flow_id):
-        return self._shown(await self.manager.async_configure(flow_id))
+        return await self._show(await self.manager.async_configure(flow_id))
 
-    async def submit(self, **answers):
-        return self._shown(await self.manager.async_configure(self.flow_id, answers))
+    async def fill(self, **answers):
+        assert self.result['type'] is FlowResultType.FORM
+        return await self._show(await self.manager.async_configure(self.flow_id, answers))
 
-    async def choose(self, option):
-        return await self.submit(next_step_id=option)
+    async def click(self, *buttons):
+        for button in buttons:
+            assert button in self.buttons
+            shown = await self._show(await self.manager.async_configure(self.flow_id, {'next_step_id': button}))
+        return shown
 
-    def _shown(self, result):
+    @property
+    def buttons(self):
+        assert self.result['type'] is FlowResultType.MENU, self.result['type']
+        return list(self.result['menu_options'])
+
+    @property
+    def errors(self):
+        return self.result.get('errors') or {}
+
+    def choices(self, field):
+        """What a list offers, by value."""
+        return {x['value']: x['label'] for x in self.result['data_schema'].schema[field].config['options']}
+
+    async def _show(self, result):
         self.flow_id = result['flow_id']
-        if result['type'] is not FlowResultType.CREATE_ENTRY:
+        while result['type'] is FlowResultType.SHOW_PROGRESS:
             assert_translated(self.category, result)
-        return result
+            self.spinners.append(result['step_id'])
+            await self.hass.async_block_till_done()
+            result = await self.manager.async_configure(self.flow_id)
+        self.result = result
+        if result['type'] is FlowResultType.CREATE_ENTRY:
+            await self.hass.async_block_till_done()
+            return 'created'
+        assert_translated(self.category, result)
+        return result.get('step_id') or result['reason']
 
 
 @pytest.fixture
 def setup_wizard(hass):
-    return Wizard(hass.config_entries.flow, 'config')
+    return Wizard(hass, hass.config_entries.flow, 'config')
 
 
 @pytest.fixture
 def options_wizard(hass):
-    return Wizard(hass.config_entries.options, 'options')
+    return Wizard(hass, hass.config_entries.options, 'options')

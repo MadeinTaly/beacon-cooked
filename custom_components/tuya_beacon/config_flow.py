@@ -1,4 +1,5 @@
 """Discover, bind and physically verify Beacon lights from Home Assistant."""
+import asyncio
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
@@ -7,16 +8,19 @@ from aiohttp import ClientError
 from homeassistant import config_entries
 from homeassistant.helpers import device_registry as dr, selector
 from .api import get_api
-from .beacon.controller import COLORS
 from .const import CONF_GATEWAY_URL, CONF_TOKEN, DOMAIN, FEATURES, is_remote
 
 ERRORS = (ClientError, TimeoutError, ValueError, KeyError)
 SECRET = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
 KEYS = ('key', 'local_key', 'beacon_key')
+SCANS = 4  # 8 seconds each
+BIND_SECONDS = 15
+TEST_PAUSE = 2  # Long enough to see the first change.
 
 
 def choices(key, values, multiple=False):
-    return selector.SelectSelector(selector.SelectSelectorConfig(options=values, translation_key=key, multiple=multiple))
+    return selector.SelectSelector(selector.SelectSelectorConfig(
+        options=values, multiple=multiple, mode=selector.SelectSelectorMode.LIST, **({'translation_key': key} if key else {})))
 
 
 def clean_name(value):
@@ -47,6 +51,29 @@ def clean_number(value):
     return value
 
 
+def clean_address(value):
+    """Accept a bare host or IP address. Without a port or path, the gateway's usual port is added."""
+    value = value.strip().rstrip('/')
+    value = value if '://' in value else 'http://' + value
+    parsed = urlsplit(value)
+    if (parsed.scheme not in ('http', 'https') or not re.fullmatch(r'[\w.:-]+', parsed.hostname or '')
+            or parsed.username or parsed.query or parsed.fragment):
+        raise ValueError('Invalid gateway address')
+    port = parsed.port  # Raises ValueError when out of range.
+    return value if port or parsed.path or parsed.scheme == 'https' else value + ':8787'
+
+
+def list_adapters():
+    """Map each Bluetooth adapter to a name people recognise."""
+    found = {}
+    for path in sorted(Path('/sys/class/bluetooth').glob('hci*')):
+        if re.fullmatch(r'hci\d+', path.name):
+            product = path / 'device/../product'  # Only USB adapters have one.
+            label = product.read_text(errors='replace').strip() if product.is_file() else 'Bluetooth'
+            found[path.name] = f'{label} ({path.name})'
+    return found
+
+
 CLEANERS = {'name': (clean_name, 'invalid_name'), 'mac': (clean_mac, 'invalid_mac'),
             'node': (clean_number, 'invalid_number'), 'source': (clean_number, 'invalid_number'),
             **{key: (clean_key, 'invalid_key') for key in KEYS}}
@@ -65,58 +92,109 @@ def clean(user_input):
 
 
 class DeviceWizard:
-    """Shared setup and options wizard; never equate transmission with binding."""
+    """Shared by setup and options. Only the user can tell that a lamp obeyed."""
     _api_level = 1
     _gateway_id = None
+    _lights = ()
     _devices = ()
+    _task = None
     _retry = 'menu'
     _error = ''
 
-    async def async_step_menu(self, user_input=None):
-        keys = ['add_key'] if self._api_level >= 2 else []
-        return self.async_show_menu(step_id='menu', menu_options=['scan', *keys, 'known_devices', 'finish'])
+    def _run(self, step, work, retry=None):
+        """Show a spinner while work() runs, then open the step it names."""
+        if self._task is None:
+            self._task = self.hass.async_create_task(work())
+        if not self._task.done():
+            return self.async_show_progress(step_id=step, progress_action=step, progress_task=self._task,
+                                            description_placeholders=self._names())
+        task, self._task = self._task, None
+        try:
+            following = task.result()
+        except ERRORS as error:
+            self._note(retry or step, error)
+            following = 'failed'
+        return self.async_show_progress_done(next_step_id=following)
+
+    def _names(self):
+        return {'name': self._lamp['name']} if getattr(self, '_lamp', None) else {}
+
+    def _note(self, step, error):
+        self._retry, self._error = step, str(error) or type(error).__name__
 
     async def _fail(self, step, error):
         """Offer to repeat a step or leave it, so an error never costs the whole flow."""
-        self._retry, self._error = step, str(error) or type(error).__name__
+        self._note(step, error)
         return await self.async_step_failed()
 
     async def async_step_failed(self, user_input=None):
-        return self.async_show_menu(step_id='failed', menu_options=[self._retry, 'menu'],
+        return self.async_show_menu(step_id='failed', menu_options=[*dict.fromkeys((self._retry, 'menu', 'finish'))][:2],
                                     description_placeholders={'error': self._error})
 
-    async def async_step_scan(self, user_input=None):
-        if user_input is None:
-            return self.async_show_form(step_id='scan', data_schema=vol.Schema({}))
+    async def async_step_menu(self, user_input=None):
+        """Without lamps there is only one thing to do: look for one."""
         try:
-            self._devices = (await self._api.discover())['devices']
+            self._lights = (await self._api.info())['lights']
         except ERRORS as error:
-            return await self._fail('scan', error)
-        return await (self.async_step_select_device() if self._devices else self.async_step_scan_empty())
+            return await self._fail('menu', error)
+        if not self._lights:
+            return await self.async_step_scan()
+        ready = ', '.join(x['name'] for x in self._lights if x.get('association') != 'unverified')
+        return self.async_show_menu(step_id='menu', menu_options=['scan', 'known_devices', *self._keys(), 'finish'],
+                                    description_placeholders={'lights': ready or '—'})
+
+    def _keys(self):
+        return ['add_key'] if self._api_level >= 2 else []
+
+    def _back(self):
+        return 'menu' if self._lights else 'finish'
+
+    async def async_step_scan(self, user_input=None):
+        return self.async_show_menu(step_id='scan', menu_options=['scanning', *self._keys(), self._back()])
+
+    async def async_step_scanning(self, user_input=None):
+        return self._run('scanning', self._scan)
+
+    async def _scan(self):
+        # A lamp that is not pairing announces itself only every 15-25 seconds.
+        # Short scans leave the radio free for commands in between.
+        for done in range(1, SCANS + 1):
+            self._devices = (await self._api.discover())['devices']
+            if self._devices:
+                return 'select_device'
+            self.async_update_progress(done / SCANS)
+        return 'scan_empty'
 
     async def async_step_scan_empty(self, user_input=None):
-        keys = ['add_key'] if self._api_level >= 2 else []
-        return self.async_show_menu(step_id='scan_empty', menu_options=['scan', *keys, 'menu'])
+        return self.async_show_menu(step_id='scan_empty', menu_options=['scanning', *self._keys(), self._back()])
 
     async def async_step_select_device(self, user_input=None):
         errors = {}
-        if user_input is not None:
+        if user_input and 'device' in user_input:  # Home Assistant may pass on the button that led here.
+            if user_input['device'] == 'rescan':
+                return await self.async_step_scanning()
             body, errors = clean(user_input)
             if not errors:
                 try:
                     self._lamp = await self._api.enroll({'mac': body['device'], 'name': body['name']})
                 except ERRORS as error:
-                    return await self._fail('scan', error)
-                return await (self.async_step_bind() if is_remote(self._lamp) else self.async_step_test())
-        devices = {x['mac']: f"{x['mac']} ({x['rssi']} dBm)" + (' · pairing' if x.get('pairing') else '')
-                   for x in sorted(self._devices, key=lambda x: not x.get('pairing'))}
-        return self.async_show_form(step_id='select_device', errors=errors, data_schema=vol.Schema({
-            vol.Required('device'): vol.In(devices),
-            vol.Required('name', default='Beacon light'): str,
+                    return await self._fail('scanning', error)
+                return await (self.async_step_bind() if is_remote(self._lamp) else self.async_step_testing())
+        known = {x.get('mac') for x in self._lights if x.get('association') != 'unverified'}
+        devices = [{'value': x['mac'], 'label': f"{'✓ ' if x['mac'] in known else ''}{x.get('name', x['mac'])}"
+                                                f"{' · pairing' if x.get('pairing') else ''} ({x['rssi']} dBm)"}
+                   for x in sorted(self._devices, key=lambda x: (x['mac'] in known, not x.get('pairing'), -x['rssi']))]
+        return self.async_show_form(step_id='select_device', errors=errors, last_step=False, data_schema=vol.Schema({
+            vol.Required('device', default=devices[0]['value']): choices(
+                'device', [*devices, {'value': 'rescan', 'label': 'Search again'}]),
+            vol.Required('name', default=self._new_name()): str,
         }))
 
+    def _new_name(self):
+        return f'Beacon {len(self._lights) + 1}'
+
     async def async_step_add_key(self, user_input=None):
-        return self.async_show_menu(step_id='add_key', menu_options=['add_p1', 'add_p2', 'menu'])
+        return self.async_show_menu(step_id='add_key', menu_options=['add_p1', 'add_p2', 'scan'])
 
     async def _add_with_key(self, protocol, fields, user_input):
         errors = {}
@@ -128,15 +206,15 @@ class DeviceWizard:
                 except ERRORS as error:
                     return await self._fail(f'add_{protocol[:2]}', error)
                 self._lamp = {**lamp, 'protocol': protocol, 'features': body['features']}
-                return await (self.async_step_check() if protocol == 'p1_key' else self.async_step_test())
+                return await (self.async_step_checking() if protocol == 'p1_key' else self.async_step_testing())
         schema = vol.Schema({
-            vol.Required('name', default='Beacon light'): str, **fields,
-            vol.Required('features', default=['color', 'brightness']): choices('features', FEATURES, multiple=True),
+            vol.Required('name', default=self._new_name()): str, **fields,
+            vol.Required('features', default=['color', 'brightness', 'color_temp']): choices('features', FEATURES, multiple=True),
         })
         if user_input is not None:  # Everything but the keys comes back.
             schema = self.add_suggested_values_to_schema(
                 schema, {k: v for k, v in user_input.items() if k not in KEYS})
-        return self.async_show_form(step_id=f'add_{protocol[:2]}', errors=errors, data_schema=schema)
+        return self.async_show_form(step_id=f'add_{protocol[:2]}', errors=errors, last_step=False, data_schema=schema)
 
     async def async_step_add_p1(self, user_input=None):
         return await self._add_with_key('p1_key', {vol.Required('mac'): str, vol.Required('key'): SECRET}, user_input)
@@ -146,65 +224,131 @@ class DeviceWizard:
             vol.Required('local_key'): SECRET, vol.Required('beacon_key'): SECRET,
             vol.Required('node'): str, vol.Required('source', default='0x8001'): str}, user_input)
 
-    async def async_step_check(self, user_input=None):
-        try:
-            answered = (await self._api.check(self._lamp['id']))['answered']
-        except ERRORS as error:
-            return await self._fail('check', error)
-        return await (self.async_step_answered() if answered else self.async_step_no_answer())
+    async def async_step_checking(self, user_input=None):
+        return self._run('checking', self._check)
 
-    async def async_step_answered(self, user_input=None):
-        return self.async_show_menu(step_id='answered', menu_options=['test', 'menu'],
-                                    description_placeholders={'name': self._lamp['name']})
+    async def _check(self):
+        return 'testing' if (await self._api.check(self._lamp['id']))['answered'] else 'no_answer'
 
     async def async_step_no_answer(self, user_input=None):
-        return self.async_show_menu(step_id='no_answer', menu_options=['check', 'test', 'add_p1', 'menu'],
-                                    description_placeholders={'name': self._lamp['name']})
+        return self.async_show_menu(step_id='no_answer', menu_options=['testing', 'checking', 'add_p1', 'menu'],
+                                    description_placeholders=self._names())
+
+    async def async_step_bind(self, user_input=None):
+        return self.async_show_menu(step_id='bind', menu_options=['binding', 'menu'],
+                                    description_placeholders=self._names())
+
+    async def async_step_binding(self, user_input=None):
+        return self._run('binding', self._bind, retry='bind')
+
+    async def _bind(self):
+        """The user switches the lamp on while this runs: the ring shows the time left."""
+        task = self.hass.async_create_task(self._api.command(self._lamp['id'], {'seconds': BIND_SECONDS}, pair=True))
+        try:
+            for second in range(1, BIND_SECONDS + 1):
+                if (await asyncio.wait({task}, timeout=1))[0]:
+                    break
+                self.async_update_progress(second / BIND_SECONDS)
+            await task
+        finally:
+            task.cancel()  # The dialog may be closed meanwhile.
+        return 'testing'
+
+    def _has_color(self):
+        return 'color' in self._lamp.get('features', ['color'])
+
+    async def async_step_testing(self, user_input=None):
+        return self._run('testing_color' if self._has_color() else 'testing_switch', self._test, retry='testing')
+
+    # Home Assistant resumes a spinner through the step it names.
+    async_step_testing_color = async_step_testing_switch = async_step_testing
+
+    async def _test(self):
+        """Two changes in a row cannot be mistaken for the state the lamp was already in."""
+        color = self._has_color()
+        first, second = ({'on': True, 'effect': 'Red'}, {'on': True, 'effect': 'Blue'}) if color else (
+            {'on': False}, {'on': True})
+        await self._api.command(self._lamp['id'], first)
+        await asyncio.sleep(TEST_PAUSE)
+        await self._api.command(self._lamp['id'], second)
+        return 'verify_color' if color else 'verify_switch'
+
+    def _verify(self, step):
+        bind = ['bind'] if is_remote(self._lamp) else []
+        return self.async_show_menu(step_id=step, menu_options=['confirmed', 'testing', *bind, 'menu'],
+                                    description_placeholders=self._names())
+
+    async def async_step_verify_color(self, user_input=None):
+        return self._verify('verify_color')
+
+    async def async_step_verify_switch(self, user_input=None):
+        return self._verify('verify_switch')
+
+    async def async_step_confirmed(self, user_input=None):
+        try:
+            for effect in ('Red', 'Blue') if self._has_color() else (None,):
+                await self._api.confirm(self._lamp['id'], True, effect)
+        except ERRORS as error:
+            return await self._fail('confirmed', error)
+        return await self.async_step_added()
+
+    def _can_try_white(self):
+        """A colour without saturation is sent to a remote's lamp as white light."""
+        features = self._lamp.get('features', [])
+        return self._api_level >= 2 and is_remote(self._lamp) and 'color' in features and 'white' not in features
+
+    async def async_step_added(self, user_input=None):
+        white = ['white_testing'] if self._can_try_white() else []
+        return self.async_show_menu(step_id='added', menu_options=['finish', *white, 'scan'],
+                                    description_placeholders=self._names())
+
+    async def async_step_white_testing(self, user_input=None):
+        return self._run('white_testing', self._test_white)
+
+    async def _test_white(self):
+        await self._api.command(self._lamp['id'], {'on': True, 'effect': 'Blue'})
+        await asyncio.sleep(TEST_PAUSE)
+        await self._api.command(self._lamp['id'], {'on': True, 'hs': [0, 0]})
+        return 'verify_white'
+
+    async def async_step_verify_white(self, user_input=None):
+        return self.async_show_menu(step_id='verify_white', menu_options=['white_confirmed', 'white_testing', 'added'],
+                                    description_placeholders=self._names())
+
+    async def async_step_white_confirmed(self, user_input=None):
+        features = [*self._lamp['features'], 'white']
+        try:
+            await self._api.update(self._lamp['id'], {'features': features})
+        except ERRORS as error:
+            return await self._fail('white_confirmed', error)
+        self._lamp = {**self._lamp, 'features': features}
+        return await self.async_step_added()
 
     async def async_step_known_devices(self, user_input=None):
-        errors = {}
         try:
-            lights = (await self._api.info())['lights']
+            self._lights = (await self._api.info())['lights']
         except ERRORS as error:
             return await self._fail('known_devices', error)
-        if not lights:
+        if not self._lights:
             return await self.async_step_scan()
-        if user_input is not None:
-            lamp = next((x for x in lights if x['id'] == user_input['device']), None)
-            action = user_input['action']
-            if lamp is None:
-                errors['device'] = 'unknown_light'
-            elif action == 'bind' and not is_remote(lamp):
-                errors['action'] = 'bind_not_supported'
-            else:
-                self._lamp = lamp
-                return await getattr(self, f'async_step_{action}')()
-        actions = ['test', 'bind'] + (['features', 'rename', 'remove'] if self._api_level >= 2 else [])
-        return self.async_show_form(step_id='known_devices', errors=errors, data_schema=vol.Schema({
-            vol.Required('device'): vol.In({x['id']: x['name'] for x in lights}),
-            vol.Required('action', default='test'): choices('action', actions),
-        }))
+        light_id = self._lights[0]['id'] if len(self._lights) == 1 else (user_input or {}).get('device')
+        lamp = next((x for x in self._lights if x['id'] == light_id), None)
+        if lamp:
+            self._lamp = lamp
+            return await self.async_step_manage()
+        return self.async_show_form(step_id='known_devices', last_step=False, data_schema=vol.Schema({
+            vol.Required('device', default=self._lights[0]['id']): choices('device', [
+                {'value': x['id'], 'label': f"{'⚠ ' if x.get('association') == 'unverified' else ''}{x['name']}"}
+                for x in self._lights])}))
 
-    async def async_step_features(self, user_input=None):
-        if user_input is not None:
-            try:
-                await self._api.update(self._lamp['id'], {'features': user_input['features']})
-            except ERRORS as error:
-                return await self._fail('features', error)
-            return await self.async_step_menu()
-        features = self._lamp.get('features')
-        if features is None:  # A scan does not tell; a lamp found again may already have more than the default.
-            try:
-                lights = (await self._api.info())['lights']
-            except ERRORS as error:
-                return await self._fail('features', error)
-            features = next((x['features'] for x in lights if x['id'] == self._lamp['id'] and 'features' in x),
-                            ['color', 'brightness'])
-        return self.async_show_form(step_id='features', description_placeholders={'name': self._lamp['name']},
-                                    data_schema=vol.Schema({
-            vol.Required('features', default=features): choices('features', FEATURES, multiple=True)}))
+    async def async_step_manage(self, user_input=None):
+        bind = ['bind'] if is_remote(self._lamp) else []
+        white = ['white_testing'] if self._can_try_white() else []
+        edit = ['features', 'rename', 'remove'] if self._api_level >= 2 else []
+        return self.async_show_menu(step_id='manage', menu_options=['testing', *bind, *white, *edit, 'menu'],
+                                    description_placeholders=self._names())
 
-    async def async_step_rename(self, user_input=None):
+    async def _edit(self, step, schema, user_input):
         errors = {}
         if user_input is not None:
             body, errors = clean(user_input)
@@ -212,83 +356,34 @@ class DeviceWizard:
                 try:
                     await self._api.update(self._lamp['id'], body)
                 except ERRORS as error:
-                    return await self._fail('rename', error)
-                return await self.async_step_menu()
-        return self.async_show_form(step_id='rename', errors=errors,
-                                    description_placeholders={'name': self._lamp['name']},
-                                    data_schema=vol.Schema({vol.Required('name', default=self._lamp['name']): str}))
+                    return await self._fail(step, error)
+                self._lamp = {**self._lamp, **body}
+                return await self.async_step_manage()
+        return self.async_show_form(step_id=step, errors=errors, description_placeholders=self._names(),
+                                    data_schema=vol.Schema(schema))
+
+    async def async_step_features(self, user_input=None):
+        return await self._edit('features', {vol.Required('features', default=self._lamp.get('features', [])): choices(
+            'features', FEATURES, multiple=True)}, user_input)
+
+    async def async_step_rename(self, user_input=None):
+        return await self._edit('rename', {vol.Required('name', default=self._lamp['name']): str}, user_input)
 
     async def async_step_remove(self, user_input=None):
-        if user_input is not None:
-            if user_input['confirm']:
-                try:
-                    await self._api.remove(self._lamp['id'])
-                except ERRORS as error:
-                    return await self._fail('remove', error)
-                registry = dr.async_get(self.hass)
-                device = registry.async_get_device(identifiers={(DOMAIN, f"{self._gateway_id}_{self._lamp['id']}")})
-                if device:
-                    registry.async_remove_device(device.id)
-            return await self.async_step_menu()
-        return self.async_show_form(step_id='remove', description_placeholders={'name': self._lamp['name']},
-                                    data_schema=vol.Schema({vol.Required('confirm', default=False): bool}))
+        return self.async_show_menu(step_id='remove', menu_options=['removed', 'manage'],
+                                    description_placeholders=self._names())
 
-    async def async_step_bind(self, user_input=None):
-        errors = {}
-        if user_input is not None:
-            if user_input['only_target']:
-                try:
-                    await self._api.command(self._lamp['id'], {'seconds': 15}, pair=True)
-                except ERRORS as error:
-                    return await self._fail('bind', error)
-                return await self.async_step_test()
-            errors['base'] = 'isolate_target'
-        return self.async_show_form(step_id='bind', errors=errors,
-                                    data_schema=vol.Schema({vol.Required('only_target', default=False): bool}),
-                                    description_placeholders={'name': self._lamp['name']})
-
-    async def async_step_test(self, user_input=None):
-        """Lamps without colour are tested by switching them."""
-        color = 'color' in self._lamp.get('features', ['color'])
-        if user_input is not None:
-            self._test_effect = user_input['effect'].capitalize() if color else None
-            body = {'on': True, 'effect': self._test_effect} if color else {'on': user_input['on']}
-            try:
-                await self._api.command(self._lamp['id'], body)
-            except ERRORS as error:
-                return await self._fail('test', error)
-            return await self.async_step_verify()
-        field = {vol.Required('effect', default='blue'): choices('color', [x.lower() for x in COLORS])} if color else {
-            vol.Required('on', default=False): bool}
-        return self.async_show_form(step_id='test', description_placeholders={'name': self._lamp['name']},
-                                    data_schema=vol.Schema(field))
-
-    async def async_step_verify(self, user_input=None):
-        if user_input is not None:
-            if user_input['result'] == 'retry':
-                return await self.async_step_bind()
-            if user_input['result'] == 'another_color':
-                return await self.async_step_test()
-            if user_input['result'] == 'cancel':
-                return await self.async_step_menu()
-            try:
-                await self._api.confirm(self._lamp['id'], True, self._test_effect)
-            except ERRORS as error:
-                return await self._fail('verify', error)
-            return await self.async_step_added()
-        results = ['confirmed', *(['retry'] if is_remote(self._lamp) else []), 'another_color', 'cancel']
-        return self.async_show_form(step_id='verify',
-                                    description_placeholders={'name': self._lamp['name']},
-                                    data_schema=vol.Schema({vol.Required('result'): choices('result', results)}))
-
-    async def async_step_added(self, user_input=None):
-        if user_input is not None:
-            step = {'another': 'menu'}.get(user_input['next'], user_input['next'])
-            return await getattr(self, f'async_step_{step}')()
-        features = ['features'] if self._api_level >= 2 else []
-        return self.async_show_form(step_id='added',
-                                    description_placeholders={'name': self._lamp['name']},
-                                    data_schema=vol.Schema({vol.Required('next', default='finish'): choices('next', ['finish', *features, 'another'])}))
+    async def async_step_removed(self, user_input=None):
+        try:
+            await self._api.remove(self._lamp['id'])
+        except ERRORS as error:
+            return await self._fail('removed', error)
+        entry = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, self._gateway_id)
+        registry = dr.async_get(self.hass)
+        if entry and (device := registry.async_get_device_by_identifier(
+                (DOMAIN, f"{self._gateway_id}_{self._lamp['id']}"), entry.entry_id)):
+            registry.async_remove_device(device.id)
+        return await self.async_step_menu()
 
 
 class BeaconConfigFlow(DeviceWizard, config_entries.ConfigFlow, domain=DOMAIN):
@@ -315,10 +410,8 @@ class BeaconConfigFlow(DeviceWizard, config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _connect_remote(self, settings, errors):
         try:
-            parsed = urlsplit(settings[CONF_GATEWAY_URL])
-            if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.query or parsed.fragment:
-                raise ValueError('Invalid Bluetooth host URL')
-            return await self._connect({**settings, 'connection_type': 'remote'})
+            address = clean_address(settings[CONF_GATEWAY_URL])
+            return await self._connect({**settings, CONF_GATEWAY_URL: address, 'connection_type': 'remote'})
         except (ValueError, KeyError):
             errors['base'] = 'invalid_gateway'
         except (ClientError, TimeoutError) as error:
@@ -326,11 +419,7 @@ class BeaconConfigFlow(DeviceWizard, config_entries.ConfigFlow, domain=DOMAIN):
                 getattr(error, 'status', None), 'cannot_connect')
 
     async def async_step_user(self, user_input=None):
-        if user_input is not None:
-            return await (self.async_step_local() if user_input['connection_type'] == 'local' else self.async_step_remote())
-        return self.async_show_form(step_id='user', data_schema=vol.Schema({
-            vol.Required('connection_type', default='local'): choices('connection_type', ['local', 'remote']),
-        }))
+        return self.async_show_menu(step_id='user', menu_options=['local', 'remote'])
 
     async def async_step_reconfigure(self, user_input=None):
         local = self._entry().data.get('connection_type', 'remote') == 'local'
@@ -350,9 +439,12 @@ class BeaconConfigFlow(DeviceWizard, config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_local(self, user_input=None):
         errors = {}
-        adapters = await self.hass.async_add_executor_job(lambda: sorted(
-            p.name for p in Path('/sys/class/bluetooth').glob('hci*') if re.fullmatch(r'hci\d+', p.name)))
+        adapters = await self.hass.async_add_executor_job(list_adapters)
         current = self._entry().data if self.source == config_entries.SOURCE_RECONFIGURE else {}
+        if not adapters:
+            return self._no_adapter('no_adapter')
+        if user_input is None and len(adapters) == 1 and not current:
+            user_input = {'adapter': next(iter(adapters))}
         if user_input is not None:
             settings = {'connection_type': 'local', 'adapter': user_input['adapter']}
             self._async_abort_entries_match(settings)
@@ -365,14 +457,20 @@ class BeaconConfigFlow(DeviceWizard, config_entries.ConfigFlow, domain=DOMAIN):
             except ValueError:
                 errors['base'] = 'corrupt_storage'
             except (ClientError, TimeoutError):
-                errors['base'] = 'local_unavailable'
-        elif not adapters:
-            errors['base'] = 'no_local_adapter'
-        default = current.get('adapter')
-        if default not in adapters:
-            default = adapters[0] if adapters else 'hci0'
-        return self.async_show_form(step_id='local', errors=errors,
-                                    data_schema=vol.Schema({vol.Required('adapter', default=default): vol.In(adapters) if adapters else str}))
+                return self._no_adapter('adapter_blocked', adapter=adapters.get(user_input['adapter'], ''))
+        default = (user_input or current).get('adapter')
+        return self.async_show_form(step_id='local', errors=errors, last_step=False, data_schema=vol.Schema({
+            vol.Required('adapter', default=default if default in adapters else next(iter(adapters))): choices(
+                None, [{'value': name, 'label': label} for name, label in adapters.items()])}))
+
+    def _no_adapter(self, step, **placeholders):
+        other = [] if self.source == config_entries.SOURCE_RECONFIGURE else ['remote']
+        return self.async_show_menu(step_id=step, menu_options=[*other, 'local'], description_placeholders=placeholders)
+
+    async def async_step_no_adapter(self, user_input=None):
+        return await self.async_step_local()
+
+    async_step_adapter_blocked = async_step_no_adapter
 
     async def async_step_remote(self, user_input=None):
         errors = {}
@@ -382,7 +480,7 @@ class BeaconConfigFlow(DeviceWizard, config_entries.ConfigFlow, domain=DOMAIN):
                 return result
         known = user_input or (self._entry().data if self.source == config_entries.SOURCE_RECONFIGURE else {})
         schema = vol.Schema({vol.Required(CONF_GATEWAY_URL): str, vol.Required(CONF_TOKEN): SECRET})
-        return self.async_show_form(step_id='remote', errors=errors, data_schema=self.add_suggested_values_to_schema(
+        return self.async_show_form(step_id='remote', errors=errors, last_step=False, data_schema=self.add_suggested_values_to_schema(
             schema, {CONF_GATEWAY_URL: known.get(CONF_GATEWAY_URL)}))
 
     async def async_step_finish(self, user_input=None):

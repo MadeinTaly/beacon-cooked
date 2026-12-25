@@ -22,7 +22,7 @@ automated tests and published test vectors. See [validation](docs/validation.md)
 
 ## Which connection type do I need?
 
-Not sure? Start with **Find and add a light**. It needs no keys. The table is for lamps that
+Not sure? Start with **Search for the light**. It needs no keys. The table is for lamps that
 do not react to it.
 
 Use a BLE scanner app that shows raw advertisement data.
@@ -56,21 +56,24 @@ You need Home Assistant 2026.9 or newer.
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration** and search for **Beacon Cooked**.
 4. Choose where the Bluetooth adapter is:
-   - **USB Bluetooth on this machine:** Home Assistant sends the commands itself.
-   - **Bluetooth on another machine:** install the [gateway](#gateway-on-another-machine) first,
-     then enter its URL and token.
-5. Add a light, test a colour, and confirm only if the real lamp changed.
+   - **On this Home Assistant:** it sends the commands itself.
+   - **On another computer:** install the [gateway](#gateway-on-another-machine) there first,
+     then enter its address and token.
+5. Follow the steps to find, bind and test the light. Home Assistant turns it red, then blue,
+   and asks what you saw. Answer yes only if the real lamp did it.
 
-**Adapter.** Local mode needs Linux and raw Bluetooth (HCI) access. In Docker or LXC, the
-host must expose the adapter. A dedicated adapter is recommended. Sharing one with Home
-Assistant's own scanner is handled. ESPHome Bluetooth proxies cannot transmit these commands.
+**Adapter.** Local mode needs Linux and raw Bluetooth (HCI) access. In Docker, LXC and
+virtual machines the adapter usually stays with the host: install the gateway on the host. A
+dedicated adapter is recommended. Sharing one with Home Assistant's own scanner is handled.
+ESPHome Bluetooth proxies cannot transmit these commands.
 
 ### Add a P1 lamp without a key
 
-Put the lamp in pairing mode and choose **Find and add a light**. When asked, switch the lamp
-off, submit, and switch it on at once. The remote is bound during a 15-second window. Keep
-other lamps off, or they may bind too. This is a normal power cycle: do not factory-reset a
-working lamp for it. Some lamps must first be activated in the Tuya app.
+Switch the lamp on, near the adapter, and choose **Search for the light**. If it is new, put
+it in pairing mode first. When asked, switch it off, press **It is off, start** and switch it
+back on at once: binding lasts 15 seconds. Do not switch on other lamps meanwhile, or they
+may bind too. This is a normal power cycle: do not factory-reset a working lamp for it. Some
+lamps must first be activated in the Tuya app.
 
 Lamps bound to the same virtual remote act as one group. Separate control of several lamps
 has not been tested physically.

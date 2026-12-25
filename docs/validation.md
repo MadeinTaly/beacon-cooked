@@ -9,10 +9,12 @@ lamp accepts them.
 Automated tests on 2026-12-25, all with a simulated radio:
 
 - 94 protocol, radio, gateway and MQTT tests.
-- 105 tests inside real Home Assistant, on both 2026.9.3 and 2026.12.3: setup, options,
-  re-authentication, light services and lamps that decode the transmitted frames.
+- 176 tests inside real Home Assistant, on both 2026.9.3 and 2026.12.3: every setup and
+  options dialog, re-authentication, light services and lamps that decode the frames.
+- The setup dialogs were also walked through in a browser, in Italian, with a simulated lamp.
 - hassfest: no errors.
-- On/off, the eight colours and binding send the same bytes as v0.3.1.
+- On/off, the eight colours and binding send the same bytes, in the same order, as v0.1.0
+  and v0.3.1.
 
 | Feature | Automated tests | Real lamp |
 |---|---|---|

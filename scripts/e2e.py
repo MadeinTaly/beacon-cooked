@@ -46,6 +46,14 @@ def main():
                 return
             time.sleep(0.5)
         raise AssertionError('Command state did not reach expected value')
+    def click(path, button):
+        """Press a wizard button and wait for its spinner, if any."""
+        result = ha(path, {'next_step_id': button})
+        deadline = time.monotonic() + 90
+        while result['type'] == 'progress' and time.monotonic() < deadline:
+            time.sleep(1)
+            result = ha(path)
+        return result
     info = beacon('/v1/info')
     assert info['state_source'] == 'last_command'
     original = dict(light()['state'])
@@ -77,20 +85,19 @@ def main():
             entry_id = entries[0]['entry_id']
         flow = ha('/api/config/config_entries/options/flow', {'handler': entry_id})
         path = '/api/config/config_entries/options/flow/' + flow['flow_id']
-        for body, step in [({'next_step_id': 'known_devices'}, 'known_devices'),
-                           ({'device': light_id, 'action': 'test'}, 'test'),
-                           ({'effect': 'blue'}, 'verify'),
-                           ({'result': 'cancel'}, 'menu')]:
-            result = ha(path, body)
-            assert result['step_id'] == step and not result.get('errors')
-        result = ha(path, {'next_step_id': 'finish'})
-        assert result['type'] == 'create_entry'
-        print('PASS: real HA options wizard, color test, cancel, save and reload')
+        result = click(path, 'known_devices')
+        if result['step_id'] == 'known_devices':  # Skipped when there is only one light.
+            result = ha(path, {'device': light_id})
+        assert result['step_id'] == 'manage'
+        result = click(path, 'testing')
+        assert result['step_id'] in ('verify_color', 'verify_switch'), result
+        assert click(path, 'menu')['step_id'] == 'menu'
+        assert click(path, 'finish')['type'] == 'create_entry'
+        print('PASS: real HA options wizard, automatic light test, save and reload')
         flow = ha('/api/config/config_entries/options/flow', {'handler': entry_id})
         path = '/api/config/config_entries/options/flow/' + flow['flow_id']
-        ha(path, {'next_step_id': 'scan'})
-        result = ha(path, {})
-        assert result['step_id'] in ('scan_empty', 'select_device')
+        click(path, 'scan')
+        assert click(path, 'scanning')['step_id'] in ('scan_empty', 'select_device')
         # Abort the scan flow without creating, binding or confirming a light.
         req = urllib.request.Request(ha_url.rstrip('/') + path, method='DELETE',
             headers={'Authorization': 'Bearer ' + ha_token})

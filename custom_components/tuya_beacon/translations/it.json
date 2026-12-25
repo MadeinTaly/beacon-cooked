@@ -3,212 +3,310 @@
   "config": {
     "step": {
       "user": {
-        "title": "Aggiungi i tuoi faretti Beacon",
-        "description": "Scegli dove è collegato l’adattatore Bluetooth.",
-        "data": {
-          "connection_type": "Collegamento Bluetooth"
+        "title": "Dov’è il Bluetooth?",
+        "description": "Beacon Cooked comanda i faretti via Bluetooth, senza cloud.",
+        "menu_options": {
+          "local": "Su questo Home Assistant",
+          "remote": "Su un altro computer"
+        },
+        "menu_option_descriptions": {
+          "local": "Chiavetta USB o Bluetooth integrato",
+          "remote": "Un PC o un Raspberry Pi vicino ai faretti, con il gateway Beacon Cooked installato"
         }
       },
       "local": {
-        "title": "Bluetooth USB locale",
-        "description": "Scegli un adattatore accessibile a Home Assistant. Con Docker o LXC, il sistema host deve esporre l’adattatore e consentire l’accesso Bluetooth HCI.",
+        "title": "Scegli l’adattatore Bluetooth",
+        "description": "Scegli quello più vicino ai faretti.",
         "data": {
-          "adapter": "Adattatore Bluetooth"
+          "adapter": "Adattatore"
+        }
+      },
+      "no_adapter": {
+        "title": "Nessun adattatore Bluetooth",
+        "description": "Home Assistant non ne vede. Collega una chiavetta USB e riprova. Con Docker o una macchina virtuale, la chiavetta va anche resa disponibile a Home Assistant.",
+        "menu_options": {
+          "local": "Riprova",
+          "remote": "Usa un altro computer"
+        }
+      },
+      "adapter_blocked": {
+        "title": "Adattatore non utilizzabile",
+        "description": "Home Assistant vede **{adapter}** ma non può usarlo. Succede spesso con Docker, LXC e macchine virtuali: il Bluetooth resta del computer che li ospita.\n\nLa via più semplice è installare il gateway Beacon Cooked su quel computer.",
+        "menu_options": {
+          "remote": "Usa il gateway su quel computer",
+          "local": "Riprova"
         }
       },
       "remote": {
-        "title": "Bluetooth su un altro computer",
-        "description": "Collega il servizio Beacon Cooked sul computer con la chiavetta Bluetooth. Poi aggiungi qui i faretti.",
+        "title": "Collega l’altro computer",
+        "description": "Sul computer con il Bluetooth deve essere già installato il gateway Beacon Cooked. Le istruzioni sono dietro il punto interrogativo in alto.",
         "data": {
-          "gateway_url": "Indirizzo del computer con il Bluetooth",
-          "token": "Token di accesso"
+          "gateway_url": "Indirizzo",
+          "token": "Token"
+        },
+        "data_description": {
+          "gateway_url": "Ad esempio 192.168.1.10. La porta 8787 viene aggiunta da sola.",
+          "token": "Sta sul computer, nel file /etc/tuya-beacon/config.json"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Il token è cambiato",
+        "description": "Il computer con il Bluetooth non accetta più quello salvato. Inserisci quello attuale.",
+        "data": {
+          "token": "Token"
+        },
+        "data_description": {
+          "token": "Sta sul computer, nel file /etc/tuya-beacon/config.json"
         }
       },
       "menu": {
-        "title": "I tuoi faretti Beacon",
+        "title": "I tuoi faretti",
+        "description": "Pronti: {lights}",
         "menu_options": {
-          "scan": "Cerca e aggiungi un faretto",
-          "add_key": "Aggiungi un faretto con la sua chiave",
-          "known_devices": "Gestisci i faretti esistenti",
+          "scan": "Aggiungi un faretto",
+          "add_key": "Aggiungi un faretto con la chiave",
+          "known_devices": "Gestisci un faretto",
           "finish": "Fine"
+        },
+        "menu_option_descriptions": {
+          "scan": "Ricerca automatica, senza chiavi",
+          "add_key": "Per i faretti Beacon P2, o se hai già la chiave",
+          "known_devices": "Provalo, rinominalo, associalo di nuovo o rimuovilo"
         }
       },
       "scan": {
-        "title": "Trova il faretto",
-        "description": "Metti il faretto in pairing seguendo le sue istruzioni, tienilo vicino all’adattatore e premi Invia. La ricerca dura 8 secondi."
-      },
-      "select_device": {
-        "title": "Scegli il faretto rilevato",
-        "description": "Sono elencati solo i dispositivi con il formato Tuya Beacon osservato. Quelli contrassegnati con «pairing» sono in pairing adesso. La compatibilità verrà verificata con una prova colore.",
-        "data": {
-          "device": "Faretto rilevato (MAC e segnale)",
-          "name": "Nome del faretto"
-        }
-      },
-      "known_devices": {
-        "title": "Faretti già configurati",
-        "data": {
-          "device": "Faretto",
-          "action": "Operazione"
-        }
-      },
-      "bind": {
-        "title": "Associa {name}",
-        "description": "Spegni questo faretto. Premi Invia e riaccendilo subito: hai 15 secondi. Nel frattempo non riaccendere altri faretti Beacon. Non serve il reset.",
-        "data": {
-          "only_target": "Riaccenderò solo questo faretto"
-        }
-      },
-      "test": {
-        "title": "Prova {name}",
-        "description": "Scegli che cosa inviare e premi Invia. Controlla il faretto reale, non soltanto lo stato mostrato da HA.",
-        "data": {
-          "effect": "Colore di prova",
-          "on": "Accendi il faretto (lascia disattivato per spegnerlo)"
-        }
-      },
-      "verify": {
-        "title": "{name} ha obbedito?",
-        "description": "Conferma solo se il faretto vero è cambiato come richiesto.",
-        "data": {
-          "result": "Cosa è successo?"
-        }
-      },
-      "added": {
-        "title": "{name} è pronto",
-        "description": "Hai confermato il controllo del faretto. Scegli Fine per creare o aggiornare la luce in Home Assistant, oppure aggiungi un altro faretto.",
-        "data": {
-          "next": "Prossimo passo"
-        }
-      },
-      "failed": {
-        "title": "Operazione non riuscita",
-        "description": "Non ha funzionato. Riprova o torna al menu. Dettaglio tecnico: {error}",
+        "title": "Aggiungi un faretto",
+        "description": "Accendi il faretto e tienilo a pochi metri dall’adattatore Bluetooth.\n\nSe è nuovo, mettilo anche in associazione come dicono le sue istruzioni: di solito si accende e si spegne 3 volte di seguito, finché lampeggia. Se funziona già con l’app o con un telecomando, non serve.",
         "menu_options": {
-          "scan": "Ripeti la scansione",
-          "known_devices": "Riprova",
-          "bind": "Riprova l’associazione",
-          "test": "Ripeti la prova",
-          "verify": "Riprova a confermare",
-          "check": "Contatta di nuovo il faretto",
-          "add_p1": "Reinserisci i dati",
-          "add_p2": "Reinserisci i dati",
-          "features": "Riprova",
-          "rename": "Riprova",
-          "remove": "Riprova",
-          "menu": "Torna al menu"
+          "scanning": "Cerca il faretto",
+          "add_key": "Ho già la chiave del faretto",
+          "menu": "Torna ai tuoi faretti",
+          "finish": "Lo faccio dopo"
+        },
+        "menu_option_descriptions": {
+          "scanning": "Dura al massimo mezzo minuto"
         }
+      },
+      "scanning": {
+        "title": "Ricerca in corso"
       },
       "scan_empty": {
         "title": "Nessun faretto trovato",
-        "description": "Non è arrivato nessun annuncio compatibile. Verifica che il faretto sia in pairing e vicino all’adattatore Bluetooth.",
+        "description": "Controlla che il faretto sia acceso e a pochi metri dall’adattatore. Poi mettilo in associazione, finché lampeggia, e cerca di nuovo.\n\nAlcuni faretti non si fanno trovare: per quelli servono le chiavi.",
         "menu_options": {
-          "scan": "Ripeti la scansione",
-          "add_key": "Aggiungi un faretto con la sua chiave",
-          "menu": "Torna al menu"
+          "scanning": "Cerca di nuovo",
+          "add_key": "Aggiungi con la chiave",
+          "menu": "Torna ai tuoi faretti",
+          "finish": "Lo faccio dopo"
+        }
+      },
+      "select_device": {
+        "title": "Faretto trovato",
+        "description": "«pairing» indica quelli in associazione, ✓ quelli già aggiunti.",
+        "data": {
+          "device": "Faretto",
+          "name": "Come vuoi chiamarlo?"
+        },
+        "data_description": {
+          "device": "Più il numero è vicino a zero, più il faretto è vicino"
         }
       },
       "add_key": {
-        "title": "Aggiungi un faretto con la sua chiave",
-        "description": "Scegli il tipo di faretto. Se non lo conosci, torna al menu e prova prima la ricerca: non servono chiavi. Le chiavi salvate non verranno più mostrate.",
+        "title": "Che faretto è?",
+        "description": "Se non lo sai, usa prima la ricerca: non servono chiavi.",
         "menu_options": {
-          "add_p1": "Beacon P1: indirizzo MAC e chiave beacon",
-          "add_p2": "Beacon P2: chiave locale, chiave beacon e ID nodo",
-          "menu": "Torna al menu"
+          "add_p1": "Beacon P1",
+          "add_p2": "Beacon P2",
+          "scan": "Usa la ricerca"
+        },
+        "menu_option_descriptions": {
+          "add_p1": "Servono indirizzo MAC e chiave beacon",
+          "add_p2": "Servono chiave locale, chiave beacon e ID nodo"
         }
       },
       "add_p1": {
         "title": "Aggiungi un faretto Beacon P1",
-        "description": "Servono indirizzo MAC e chiave beacon. Se non hai già la chiave, torna al menu e usa la ricerca.",
+        "description": "Le chiavi restano salvate in locale e non verranno più mostrate.",
         "data": {
-          "name": "Nome del faretto",
+          "name": "Come vuoi chiamarlo?",
           "mac": "Indirizzo MAC",
           "key": "Chiave beacon",
-          "features": "Che cosa sa fare il faretto"
+          "features": "Che cosa sa fare"
         },
         "data_description": {
+          "mac": "Ad esempio DC:23:50:00:00:01",
           "key": "16 caratteri o 32 cifre esadecimali"
         }
       },
       "add_p2": {
         "title": "Aggiungi un faretto Beacon P2",
-        "description": "La chiave locale si ricava dalla piattaforma Tuya IoT. Chiave beacon e ID nodo si leggono dai comandi dell’app: i progetti da seguire sono nel README.",
+        "description": "La chiave locale si ricava dalla piattaforma Tuya IoT. Chiave beacon e ID nodo si leggono dai comandi dell’app: il README indica i progetti da seguire. Le chiavi restano salvate in locale e non verranno più mostrate.",
         "data": {
-          "name": "Nome del faretto",
+          "name": "Come vuoi chiamarlo?",
           "local_key": "Chiave locale",
           "beacon_key": "Chiave beacon",
           "node": "ID nodo",
           "source": "ID sorgente",
-          "features": "Che cosa sa fare il faretto"
+          "features": "Che cosa sa fare"
         },
         "data_description": {
           "local_key": "16 caratteri o 32 cifre esadecimali",
           "beacon_key": "16 caratteri o 32 cifre esadecimali",
           "node": "Decimale, oppure esadecimale con 0x",
-          "source": "Decimale, oppure esadecimale con 0x. Se non lo conosci, lascia 0x8001."
+          "source": "Se non lo conosci, lascia 0x8001"
         }
       },
-      "answered": {
-        "title": "{name} ha risposto",
-        "description": "La chiave è giusta e il faretto è raggiungibile. Ora provalo.",
-        "menu_options": {
-          "test": "Prova il faretto",
-          "menu": "Torna al menu"
-        }
+      "checking": {
+        "title": "Contatto il faretto"
       },
       "no_answer": {
-        "title": "{name} non ha risposto",
-        "description": "Questo non dimostra che la chiave sia sbagliata: alcuni faretti obbediscono senza mai rispondere. Verifica che il faretto sia acceso e a portata, poi provalo. Se anche la prova non riesce, controlla indirizzo MAC e chiave.",
+        "title": "Il faretto non ha risposto",
+        "description": "Alcuni faretti obbediscono senza mai rispondere: controlla che **{name}** sia acceso e vicino, poi provalo. Se non cambia nulla, ricontrolla indirizzo MAC e chiave.",
         "menu_options": {
-          "check": "Contatta di nuovo il faretto",
-          "test": "Provalo comunque",
-          "add_p1": "Reinserisci i dati",
-          "menu": "Torna al menu"
+          "testing": "Provalo lo stesso",
+          "checking": "Contattalo di nuovo",
+          "add_p1": "Correggi i dati",
+          "menu": "Torna ai tuoi faretti"
+        }
+      },
+      "bind": {
+        "title": "Associa il faretto",
+        "description": "1. Spegni **{name}** dall’interruttore.\n2. Premi **È spento, inizia**.\n3. Riaccendilo subito.\n\nNel frattempo non riaccendere altri faretti Beacon, altrimenti si associano anche loro. Il faretto non va resettato.",
+        "menu_options": {
+          "binding": "È spento, inizia",
+          "menu": "Annulla"
+        }
+      },
+      "binding": {
+        "title": "Riaccendi il faretto"
+      },
+      "testing_color": {
+        "title": "Guarda il faretto"
+      },
+      "testing_switch": {
+        "title": "Guarda il faretto"
+      },
+      "white_testing": {
+        "title": "Guarda il faretto"
+      },
+      "verify_color": {
+        "title": "È diventato rosso e poi blu?",
+        "description": "Conta quello che ha fatto **{name}** davanti a te: non può dirlo da solo a Home Assistant.",
+        "menu_options": {
+          "confirmed": "Sì, funziona",
+          "testing": "Non ho visto bene, ripeti",
+          "bind": "No, associalo di nuovo",
+          "menu": "Torna ai tuoi faretti"
+        }
+      },
+      "verify_switch": {
+        "title": "Si è spento e poi riacceso?",
+        "description": "Conta quello che ha fatto **{name}** davanti a te: non può dirlo da solo a Home Assistant.",
+        "menu_options": {
+          "confirmed": "Sì, funziona",
+          "testing": "Non ho visto bene, ripeti",
+          "bind": "No, associalo di nuovo",
+          "menu": "Torna ai tuoi faretti"
+        }
+      },
+      "added": {
+        "title": "Funziona!",
+        "description": "Premi **Fine**: troverai **{name}** fra le luci di Home Assistant.",
+        "menu_options": {
+          "finish": "Fine",
+          "white_testing": "Prova la luce bianca",
+          "scan": "Aggiungi un altro faretto"
+        },
+        "menu_option_descriptions": {
+          "white_testing": "Se il faretto ha anche i LED bianchi"
+        }
+      },
+      "verify_white": {
+        "title": "È diventato bianco?",
+        "description": "Se rispondi sì, in Home Assistant comparirà anche la luce bianca.",
+        "menu_options": {
+          "white_confirmed": "Sì, è bianco",
+          "white_testing": "Non ho visto bene, ripeti",
+          "added": "No, tieni solo i colori"
+        }
+      },
+      "known_devices": {
+        "title": "Quale faretto?",
+        "description": "⚠ indica un’aggiunta da completare: associa il faretto e provalo.",
+        "data": {
+          "device": "Faretto"
+        }
+      },
+      "manage": {
+        "title": "Gestisci il faretto",
+        "description": "**{name}**: che cosa vuoi fare?",
+        "menu_options": {
+          "testing": "Provalo",
+          "bind": "Associalo di nuovo",
+          "white_testing": "Prova la luce bianca",
+          "features": "Scegli i comandi da mostrare",
+          "rename": "Rinominalo",
+          "remove": "Rimuovilo",
+          "menu": "Torna ai tuoi faretti"
+        },
+        "menu_option_descriptions": {
+          "bind": "Se non obbedisce più",
+          "white_testing": "Se il faretto ha anche i LED bianchi"
         }
       },
       "features": {
-        "title": "Funzioni di {name}",
-        "description": "Seleziona solo ciò che il faretto sa fare davvero.",
+        "title": "Comandi del faretto",
+        "description": "Scegli i comandi di **{name}** da mostrare in Home Assistant.",
         "data": {
-          "features": "Che cosa sa fare il faretto"
+          "features": "Comandi"
         }
       },
       "rename": {
-        "title": "Rinomina {name}",
+        "title": "Rinomina il faretto",
         "data": {
-          "name": "Nome del faretto"
+          "name": "Nuovo nome"
         }
       },
       "remove": {
-        "title": "Rimuovere {name}?",
-        "description": "Il faretto viene eliminato dal computer con il Bluetooth e da Home Assistant, insieme alle sue chiavi.",
-        "data": {
-          "confirm": "Sì, rimuovi questo faretto"
+        "title": "Rimuovere il faretto?",
+        "description": "**{name}** sparirà da Home Assistant insieme alle sue chiavi. Potrai aggiungerlo di nuovo.",
+        "menu_options": {
+          "removed": "Sì, rimuovilo",
+          "manage": "Annulla"
         }
       },
-      "reauth_confirm": {
-        "title": "Token di accesso rifiutato",
-        "description": "Il computer con il Bluetooth non accetta più il token salvato. Inserisci quello attuale.",
-        "data": {
-          "token": "Token di accesso"
+      "failed": {
+        "title": "Non ha funzionato",
+        "description": "Riprova o torna indietro.\n\nDettaglio tecnico: {error}",
+        "menu_options": {
+          "scanning": "Riprova",
+          "checking": "Riprova",
+          "bind": "Riprova",
+          "testing": "Riprova",
+          "confirmed": "Riprova",
+          "white_testing": "Riprova",
+          "white_confirmed": "Riprova",
+          "known_devices": "Riprova",
+          "features": "Riprova",
+          "rename": "Riprova",
+          "removed": "Riprova",
+          "add_p1": "Correggi i dati",
+          "add_p2": "Correggi i dati",
+          "menu": "Torna ai tuoi faretti",
+          "finish": "Esci"
         }
       }
     },
     "error": {
-      "cannot_connect": "Impossibile raggiungere il Bluetooth",
-      "invalid_auth": "Token di accesso non valido",
-      "invalid_gateway": "Indirizzo o risposta del computer con il Bluetooth non validi",
-      "isolate_target": "Spunta la casella: in quei 15 secondi va riacceso solo questo faretto",
-      "local_unavailable": "Home Assistant non può accedere a questo adattatore USB Bluetooth",
-      "no_local_adapter": "Nessun adattatore Bluetooth locale è esposto a Home Assistant",
-      "adapter_unavailable": "Il computer con il Bluetooth risponde, ma il suo adattatore Bluetooth no",
-      "corrupt_storage": "I file salvati di Beacon Cooked per questo adattatore sono danneggiati. Ripristina .storage/beacon_cooked da un backup.",
       "invalid_name": "Inserisci un nome da 1 a 80 caratteri",
       "invalid_mac": "Inserisci un indirizzo MAC, ad esempio DC:23:50:00:00:01",
       "invalid_key": "Inserisci 16 caratteri o 32 cifre esadecimali",
       "invalid_number": "Inserisci un numero da 1 a 65535, ad esempio 32769 o 0x8001",
-      "unknown_light": "Questo faretto non esiste più",
-      "bind_not_supported": "Questo faretto si comanda con la sua chiave e non va associato"
+      "cannot_connect": "Il computer non risponde. Controlla l’indirizzo e che il gateway Beacon Cooked sia acceso.",
+      "invalid_auth": "Il token non è giusto",
+      "invalid_gateway": "A questo indirizzo non c’è un gateway Beacon Cooked",
+      "adapter_unavailable": "Il computer risponde, ma il suo adattatore Bluetooth no",
+      "corrupt_storage": "I file salvati di Beacon Cooked per questo adattatore sono danneggiati. Ripristina .storage/beacon_cooked da un backup."
     },
     "abort": {
       "already_configured": "Già configurato. Apri le opzioni dell’integrazione per aggiungere faretti.",
@@ -217,184 +315,272 @@
       "reauth_successful": "Token di accesso aggiornato",
       "reconfigure_successful": "Collegamento aggiornato",
       "wrong_gateway": "Questo è un altro computer con il Bluetooth. Aggiungilo come nuova integrazione."
+    },
+    "progress": {
+      "scanning": "Cerco i faretti accesi qui vicino. Può servire mezzo minuto.",
+      "checking": "Chiedo al faretto di rispondere.",
+      "binding": "**Riaccendi adesso {name}** e lascialo acceso.\n\nHai 15 secondi.",
+      "testing_color": "{name} deve diventare **rosso** e poi **blu**.",
+      "testing_switch": "{name} deve **spegnersi** e poi **riaccendersi**.",
+      "white_testing": "{name} deve diventare **blu** e poi **bianco**."
     }
   },
   "options": {
     "step": {
       "menu": {
-        "title": "I tuoi faretti Beacon",
+        "title": "I tuoi faretti",
+        "description": "Pronti: {lights}",
         "menu_options": {
-          "scan": "Cerca e aggiungi un faretto",
-          "add_key": "Aggiungi un faretto con la sua chiave",
-          "known_devices": "Gestisci i faretti esistenti",
+          "scan": "Aggiungi un faretto",
+          "add_key": "Aggiungi un faretto con la chiave",
+          "known_devices": "Gestisci un faretto",
           "finish": "Fine"
+        },
+        "menu_option_descriptions": {
+          "scan": "Ricerca automatica, senza chiavi",
+          "add_key": "Per i faretti Beacon P2, o se hai già la chiave",
+          "known_devices": "Provalo, rinominalo, associalo di nuovo o rimuovilo"
         }
       },
       "scan": {
-        "title": "Trova il faretto",
-        "description": "Metti il faretto in pairing seguendo le sue istruzioni, tienilo vicino all’adattatore e premi Invia. La ricerca dura 8 secondi."
-      },
-      "select_device": {
-        "title": "Scegli il faretto rilevato",
-        "description": "Sono elencati solo i dispositivi con il formato Tuya Beacon osservato. Quelli contrassegnati con «pairing» sono in pairing adesso. La compatibilità verrà verificata con una prova colore.",
-        "data": {
-          "device": "Faretto rilevato (MAC e segnale)",
-          "name": "Nome del faretto"
-        }
-      },
-      "known_devices": {
-        "title": "Faretti già configurati",
-        "data": {
-          "device": "Faretto",
-          "action": "Operazione"
-        }
-      },
-      "bind": {
-        "title": "Associa {name}",
-        "description": "Spegni questo faretto. Premi Invia e riaccendilo subito: hai 15 secondi. Nel frattempo non riaccendere altri faretti Beacon. Non serve il reset.",
-        "data": {
-          "only_target": "Riaccenderò solo questo faretto"
-        }
-      },
-      "test": {
-        "title": "Prova {name}",
-        "description": "Scegli che cosa inviare e premi Invia. Controlla il faretto reale, non soltanto lo stato mostrato da HA.",
-        "data": {
-          "effect": "Colore di prova",
-          "on": "Accendi il faretto (lascia disattivato per spegnerlo)"
-        }
-      },
-      "verify": {
-        "title": "{name} ha obbedito?",
-        "description": "Conferma solo se il faretto vero è cambiato come richiesto.",
-        "data": {
-          "result": "Cosa è successo?"
-        }
-      },
-      "added": {
-        "title": "{name} è pronto",
-        "description": "Hai confermato il controllo del faretto. Scegli Fine per creare o aggiornare la luce in Home Assistant, oppure aggiungi un altro faretto.",
-        "data": {
-          "next": "Prossimo passo"
-        }
-      },
-      "failed": {
-        "title": "Operazione non riuscita",
-        "description": "Non ha funzionato. Riprova o torna al menu. Dettaglio tecnico: {error}",
+        "title": "Aggiungi un faretto",
+        "description": "Accendi il faretto e tienilo a pochi metri dall’adattatore Bluetooth.\n\nSe è nuovo, mettilo anche in associazione come dicono le sue istruzioni: di solito si accende e si spegne 3 volte di seguito, finché lampeggia. Se funziona già con l’app o con un telecomando, non serve.",
         "menu_options": {
-          "scan": "Ripeti la scansione",
-          "known_devices": "Riprova",
-          "bind": "Riprova l’associazione",
-          "test": "Ripeti la prova",
-          "verify": "Riprova a confermare",
-          "check": "Contatta di nuovo il faretto",
-          "add_p1": "Reinserisci i dati",
-          "add_p2": "Reinserisci i dati",
-          "features": "Riprova",
-          "rename": "Riprova",
-          "remove": "Riprova",
-          "menu": "Torna al menu"
+          "scanning": "Cerca il faretto",
+          "add_key": "Ho già la chiave del faretto",
+          "menu": "Torna ai tuoi faretti",
+          "finish": "Lo faccio dopo"
+        },
+        "menu_option_descriptions": {
+          "scanning": "Dura al massimo mezzo minuto"
         }
+      },
+      "scanning": {
+        "title": "Ricerca in corso"
       },
       "scan_empty": {
         "title": "Nessun faretto trovato",
-        "description": "Non è arrivato nessun annuncio compatibile. Verifica che il faretto sia in pairing e vicino all’adattatore Bluetooth.",
+        "description": "Controlla che il faretto sia acceso e a pochi metri dall’adattatore. Poi mettilo in associazione, finché lampeggia, e cerca di nuovo.\n\nAlcuni faretti non si fanno trovare: per quelli servono le chiavi.",
         "menu_options": {
-          "scan": "Ripeti la scansione",
-          "add_key": "Aggiungi un faretto con la sua chiave",
-          "menu": "Torna al menu"
+          "scanning": "Cerca di nuovo",
+          "add_key": "Aggiungi con la chiave",
+          "menu": "Torna ai tuoi faretti",
+          "finish": "Lo faccio dopo"
+        }
+      },
+      "select_device": {
+        "title": "Faretto trovato",
+        "description": "«pairing» indica quelli in associazione, ✓ quelli già aggiunti.",
+        "data": {
+          "device": "Faretto",
+          "name": "Come vuoi chiamarlo?"
+        },
+        "data_description": {
+          "device": "Più il numero è vicino a zero, più il faretto è vicino"
         }
       },
       "add_key": {
-        "title": "Aggiungi un faretto con la sua chiave",
-        "description": "Scegli il tipo di faretto. Se non lo conosci, torna al menu e prova prima la ricerca: non servono chiavi. Le chiavi salvate non verranno più mostrate.",
+        "title": "Che faretto è?",
+        "description": "Se non lo sai, usa prima la ricerca: non servono chiavi.",
         "menu_options": {
-          "add_p1": "Beacon P1: indirizzo MAC e chiave beacon",
-          "add_p2": "Beacon P2: chiave locale, chiave beacon e ID nodo",
-          "menu": "Torna al menu"
+          "add_p1": "Beacon P1",
+          "add_p2": "Beacon P2",
+          "scan": "Usa la ricerca"
+        },
+        "menu_option_descriptions": {
+          "add_p1": "Servono indirizzo MAC e chiave beacon",
+          "add_p2": "Servono chiave locale, chiave beacon e ID nodo"
         }
       },
       "add_p1": {
         "title": "Aggiungi un faretto Beacon P1",
-        "description": "Servono indirizzo MAC e chiave beacon. Se non hai già la chiave, torna al menu e usa la ricerca.",
+        "description": "Le chiavi restano salvate in locale e non verranno più mostrate.",
         "data": {
-          "name": "Nome del faretto",
+          "name": "Come vuoi chiamarlo?",
           "mac": "Indirizzo MAC",
           "key": "Chiave beacon",
-          "features": "Che cosa sa fare il faretto"
+          "features": "Che cosa sa fare"
         },
         "data_description": {
+          "mac": "Ad esempio DC:23:50:00:00:01",
           "key": "16 caratteri o 32 cifre esadecimali"
         }
       },
       "add_p2": {
         "title": "Aggiungi un faretto Beacon P2",
-        "description": "La chiave locale si ricava dalla piattaforma Tuya IoT. Chiave beacon e ID nodo si leggono dai comandi dell’app: i progetti da seguire sono nel README.",
+        "description": "La chiave locale si ricava dalla piattaforma Tuya IoT. Chiave beacon e ID nodo si leggono dai comandi dell’app: il README indica i progetti da seguire. Le chiavi restano salvate in locale e non verranno più mostrate.",
         "data": {
-          "name": "Nome del faretto",
+          "name": "Come vuoi chiamarlo?",
           "local_key": "Chiave locale",
           "beacon_key": "Chiave beacon",
           "node": "ID nodo",
           "source": "ID sorgente",
-          "features": "Che cosa sa fare il faretto"
+          "features": "Che cosa sa fare"
         },
         "data_description": {
           "local_key": "16 caratteri o 32 cifre esadecimali",
           "beacon_key": "16 caratteri o 32 cifre esadecimali",
           "node": "Decimale, oppure esadecimale con 0x",
-          "source": "Decimale, oppure esadecimale con 0x. Se non lo conosci, lascia 0x8001."
+          "source": "Se non lo conosci, lascia 0x8001"
         }
       },
-      "answered": {
-        "title": "{name} ha risposto",
-        "description": "La chiave è giusta e il faretto è raggiungibile. Ora provalo.",
-        "menu_options": {
-          "test": "Prova il faretto",
-          "menu": "Torna al menu"
-        }
+      "checking": {
+        "title": "Contatto il faretto"
       },
       "no_answer": {
-        "title": "{name} non ha risposto",
-        "description": "Questo non dimostra che la chiave sia sbagliata: alcuni faretti obbediscono senza mai rispondere. Verifica che il faretto sia acceso e a portata, poi provalo. Se anche la prova non riesce, controlla indirizzo MAC e chiave.",
+        "title": "Il faretto non ha risposto",
+        "description": "Alcuni faretti obbediscono senza mai rispondere: controlla che **{name}** sia acceso e vicino, poi provalo. Se non cambia nulla, ricontrolla indirizzo MAC e chiave.",
         "menu_options": {
-          "check": "Contatta di nuovo il faretto",
-          "test": "Provalo comunque",
-          "add_p1": "Reinserisci i dati",
-          "menu": "Torna al menu"
+          "testing": "Provalo lo stesso",
+          "checking": "Contattalo di nuovo",
+          "add_p1": "Correggi i dati",
+          "menu": "Torna ai tuoi faretti"
+        }
+      },
+      "bind": {
+        "title": "Associa il faretto",
+        "description": "1. Spegni **{name}** dall’interruttore.\n2. Premi **È spento, inizia**.\n3. Riaccendilo subito.\n\nNel frattempo non riaccendere altri faretti Beacon, altrimenti si associano anche loro. Il faretto non va resettato.",
+        "menu_options": {
+          "binding": "È spento, inizia",
+          "menu": "Annulla"
+        }
+      },
+      "binding": {
+        "title": "Riaccendi il faretto"
+      },
+      "testing_color": {
+        "title": "Guarda il faretto"
+      },
+      "testing_switch": {
+        "title": "Guarda il faretto"
+      },
+      "white_testing": {
+        "title": "Guarda il faretto"
+      },
+      "verify_color": {
+        "title": "È diventato rosso e poi blu?",
+        "description": "Conta quello che ha fatto **{name}** davanti a te: non può dirlo da solo a Home Assistant.",
+        "menu_options": {
+          "confirmed": "Sì, funziona",
+          "testing": "Non ho visto bene, ripeti",
+          "bind": "No, associalo di nuovo",
+          "menu": "Torna ai tuoi faretti"
+        }
+      },
+      "verify_switch": {
+        "title": "Si è spento e poi riacceso?",
+        "description": "Conta quello che ha fatto **{name}** davanti a te: non può dirlo da solo a Home Assistant.",
+        "menu_options": {
+          "confirmed": "Sì, funziona",
+          "testing": "Non ho visto bene, ripeti",
+          "bind": "No, associalo di nuovo",
+          "menu": "Torna ai tuoi faretti"
+        }
+      },
+      "added": {
+        "title": "Funziona!",
+        "description": "Premi **Fine**: troverai **{name}** fra le luci di Home Assistant.",
+        "menu_options": {
+          "finish": "Fine",
+          "white_testing": "Prova la luce bianca",
+          "scan": "Aggiungi un altro faretto"
+        },
+        "menu_option_descriptions": {
+          "white_testing": "Se il faretto ha anche i LED bianchi"
+        }
+      },
+      "verify_white": {
+        "title": "È diventato bianco?",
+        "description": "Se rispondi sì, in Home Assistant comparirà anche la luce bianca.",
+        "menu_options": {
+          "white_confirmed": "Sì, è bianco",
+          "white_testing": "Non ho visto bene, ripeti",
+          "added": "No, tieni solo i colori"
+        }
+      },
+      "known_devices": {
+        "title": "Quale faretto?",
+        "description": "⚠ indica un’aggiunta da completare: associa il faretto e provalo.",
+        "data": {
+          "device": "Faretto"
+        }
+      },
+      "manage": {
+        "title": "Gestisci il faretto",
+        "description": "**{name}**: che cosa vuoi fare?",
+        "menu_options": {
+          "testing": "Provalo",
+          "bind": "Associalo di nuovo",
+          "white_testing": "Prova la luce bianca",
+          "features": "Scegli i comandi da mostrare",
+          "rename": "Rinominalo",
+          "remove": "Rimuovilo",
+          "menu": "Torna ai tuoi faretti"
+        },
+        "menu_option_descriptions": {
+          "bind": "Se non obbedisce più",
+          "white_testing": "Se il faretto ha anche i LED bianchi"
         }
       },
       "features": {
-        "title": "Funzioni di {name}",
-        "description": "Seleziona solo ciò che il faretto sa fare davvero.",
+        "title": "Comandi del faretto",
+        "description": "Scegli i comandi di **{name}** da mostrare in Home Assistant.",
         "data": {
-          "features": "Che cosa sa fare il faretto"
+          "features": "Comandi"
         }
       },
       "rename": {
-        "title": "Rinomina {name}",
+        "title": "Rinomina il faretto",
         "data": {
-          "name": "Nome del faretto"
+          "name": "Nuovo nome"
         }
       },
       "remove": {
-        "title": "Rimuovere {name}?",
-        "description": "Il faretto viene eliminato dal computer con il Bluetooth e da Home Assistant, insieme alle sue chiavi.",
-        "data": {
-          "confirm": "Sì, rimuovi questo faretto"
+        "title": "Rimuovere il faretto?",
+        "description": "**{name}** sparirà da Home Assistant insieme alle sue chiavi. Potrai aggiungerlo di nuovo.",
+        "menu_options": {
+          "removed": "Sì, rimuovilo",
+          "manage": "Annulla"
+        }
+      },
+      "failed": {
+        "title": "Non ha funzionato",
+        "description": "Riprova o torna indietro.\n\nDettaglio tecnico: {error}",
+        "menu_options": {
+          "scanning": "Riprova",
+          "checking": "Riprova",
+          "bind": "Riprova",
+          "testing": "Riprova",
+          "confirmed": "Riprova",
+          "white_testing": "Riprova",
+          "white_confirmed": "Riprova",
+          "known_devices": "Riprova",
+          "features": "Riprova",
+          "rename": "Riprova",
+          "removed": "Riprova",
+          "add_p1": "Correggi i dati",
+          "add_p2": "Correggi i dati",
+          "menu": "Torna ai tuoi faretti",
+          "finish": "Esci"
         }
       }
     },
     "error": {
-      "isolate_target": "Spunta la casella: in quei 15 secondi va riacceso solo questo faretto",
       "invalid_name": "Inserisci un nome da 1 a 80 caratteri",
       "invalid_mac": "Inserisci un indirizzo MAC, ad esempio DC:23:50:00:00:01",
       "invalid_key": "Inserisci 16 caratteri o 32 cifre esadecimali",
-      "invalid_number": "Inserisci un numero da 1 a 65535, ad esempio 32769 o 0x8001",
-      "unknown_light": "Questo faretto non esiste più",
-      "bind_not_supported": "Questo faretto si comanda con la sua chiave e non va associato"
+      "invalid_number": "Inserisci un numero da 1 a 65535, ad esempio 32769 o 0x8001"
     },
     "abort": {
       "cannot_connect": "Impossibile raggiungere il Bluetooth"
+    },
+    "progress": {
+      "scanning": "Cerco i faretti accesi qui vicino. Può servire mezzo minuto.",
+      "checking": "Chiedo al faretto di rispondere.",
+      "binding": "**Riaccendi adesso {name}** e lascialo acceso.\n\nHai 15 secondi.",
+      "testing_color": "{name} deve diventare **rosso** e poi **blu**.",
+      "testing_switch": "{name} deve **spegnersi** e poi **riaccendersi**.",
+      "white_testing": "{name} deve diventare **blu** e poi **bianco**."
     }
   },
   "entity": {
@@ -405,36 +591,6 @@
     }
   },
   "selector": {
-    "connection_type": {
-      "options": {
-        "local": "Bluetooth USB su questa macchina",
-        "remote": "Bluetooth su un altro computer"
-      }
-    },
-    "action": {
-      "options": {
-        "test": "Prova il faretto",
-        "bind": "Associa di nuovo",
-        "features": "Modifica le funzioni",
-        "rename": "Rinomina",
-        "remove": "Rimuovi"
-      }
-    },
-    "result": {
-      "options": {
-        "confirmed": "Sì, il faretto è cambiato",
-        "retry": "Nessun cambiamento: riprova l’associazione",
-        "another_color": "Ripeti la prova",
-        "cancel": "Torna al menu"
-      }
-    },
-    "next": {
-      "options": {
-        "finish": "Fine",
-        "another": "Aggiungi un altro faretto",
-        "features": "Attiva bianco e altre funzioni"
-      }
-    },
     "features": {
       "options": {
         "color": "Colore",
@@ -443,16 +599,9 @@
         "color_temp": "Temperatura del bianco"
       }
     },
-    "color": {
+    "device": {
       "options": {
-        "red": "Rosso",
-        "orange": "Arancione",
-        "yellow": "Giallo",
-        "green": "Verde",
-        "cyan": "Ciano",
-        "blue": "Blu",
-        "purple": "Viola",
-        "magenta": "Magenta"
+        "rescan": "Cerca di nuovo"
       }
     }
   },

@@ -144,7 +144,7 @@ class Gateway:
                 'name': 'Beacon Cooked', 'discovered': self.discovered,
                 'lights': [dict(id=x['id'], name=x['name'],
                                 mac=x.get('mac'), association=x.get('association', 'previously_configured'),
-                                model=x.get('model', 'Beacon virtual remote group'),
+                                model=x.get('model') or f'Tuya Beacon {protocol_of(x)[:2].upper()}',
                                 profile=x.get('profile', 'unverified_beacon'),
                                 protocol=protocol_of(x), features=features_of(x),
                                 capabilities_verified=x.get('capabilities_verified', []),

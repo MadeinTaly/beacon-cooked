@@ -15,7 +15,7 @@ class BeaconEntity(CoordinatorEntity):
         self._attr_unique_id = f"{coordinator.data['gateway_id']}_{self.light_id}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, self._attr_unique_id)}, name=lamp['name'],
                                             manufacturer='Tuya compatible',
-                                            model=lamp.get('model', 'Beacon virtual remote group'))
+                                            model=lamp.get('model'))
 
     @property
     def lamp(self):
